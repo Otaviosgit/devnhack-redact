@@ -1,0 +1,36 @@
+# Instalações e resultados de testes
+node_modules/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+proximas/extensao/pacote-local/
+
+# Configuração particular e dados de trabalho
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.zip
+*.har
+*.trace
+*.tmp
+*.bak
+/tmp/
+/privado/
+/entradas/
+/saidas/
+/protegida.png
+/protegida.txt
+
+# Metadados da máquina e do editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/

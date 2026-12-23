@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a09">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Proteja imagens, textos e logs antes de compartilhar. Processamento local no navegador.">
+  <title>DevnHack Redact</title>
+  <link rel="icon" href="marca.svg">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Ir para o editor</a>
+  <header>
+    <div class="brand"><img src="marca.svg" alt="" width="38" height="26">DevnHack <span>Redact</span></div>
+    <nav aria-label="Área de trabalho">
+      <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Imagem</button>
+      <button data-mode="text"><i data-icon="code-xml"></i>Texto e código</button>
+      <button data-mode="batch"><i data-icon="layers"></i>Lote</button>
+    </nav>
+    <div class="utilities">
+      <button id="privacy"><i data-icon="shield-check"></i>100% local</button>
+      <span class="divider"></span>
+      <button class="ib desktop" id="keys" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)"><i data-icon="keyboard"></i></button>
+      <button class="ib" id="help" aria-label="Ajuda e privacidade" title="Ajuda e privacidade"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.2 9a2.86 2.86 0 1 1 4.25 2.5Q12 12.4 12 13.6M12 16.6h.01"/></svg></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="bar" aria-label="Arquivo e ações">
+      <button class="btn open" id="open"><i data-icon="folder-open"></i><span>Abrir arquivo</span></button>
+      <button class="btn" id="backBatch" hidden><i data-icon="layers"></i>Voltar ao lote</button>
+      <input id="input" type="file" hidden multiple>
+      <span class="divider desktop"></span>
+      <div id="identity" class="desktop"></div>
+      <div class="grow"></div>
+      <div class="history">
+        <button class="ib" id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled><i data-icon="undo-2"></i></button>
+        <button class="ib" id="redo" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled><i data-icon="redo-2"></i></button>
+      </div>
+      <span class="divider"></span>
+      <button class="ib" id="clear" title="Limpar sessão" aria-label="Limpar sessão"><i data-icon="trash-2"></i></button>
+      <button class="btn primary" id="verify" disabled><i data-icon="download"></i><span>Verificar e exportar</span></button>
+    </section>
+    <div id="desk">
+      <section id="workspace" aria-label="Editor de imagem">
+        <div id="view">
+          <div id="sheet" hidden>
+            <div id="pixels"></div>
+            <div id="overlay" tabindex="0" role="application" aria-label="Imagem. Arraste para marcar ou use Enter e as setas para definir uma área."></div>
+          </div>
+        </div>
+        <div id="blank" hidden>
+          <i data-icon="images"></i>
+          <h1>Abra uma imagem</h1>
+          <p>Arraste, cole ou escolha um arquivo PNG, JPEG ou WebP.</p>
+          <button id="choose" class="btn primary">Escolher imagem</button>
+          <button id="demo" class="link">Usar exemplo fictício</button>
+        </div>
+        <div id="tools" class="float" role="group" aria-label="Ferramentas">
+          <button class="ib" data-tool="select" aria-label="Selecionar" title="Selecionar (V)"><i data-icon="mouse-pointer-2"></i></button>
+          <button class="ib" data-tool="mask" aria-label="Tarja" title="Desenhar tarja (R)" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="currentColor" stroke="none"/><path class="cut" d="m4.5 14 3-4m2 4 3-4m2 4 3-4"/></svg></button>
+          <button class="ib" data-tool="crop" aria-label="Recortar" title="Recortar (C)"><i data-icon="crop"></i></button>
+          <button class="ib" data-tool="note" aria-label="Anotar" title="Anotar (T)"><i data-icon="type"></i></button>
+          <span class="divider"></span>
+          <button class="ib" data-tool="hand" aria-label="Mover visualização" title="Mover visualização (H ou espaço)"><i data-icon="hand"></i></button>
+        </div>
+        <div id="zoom" class="float">
+          <button class="ib" id="minus" aria-label="Reduzir zoom"><i data-icon="minus"></i></button>
+          <button id="scale" title="Tamanho real">100%</button>
+          <button class="ib" id="plus" aria-label="Ampliar zoom"><i data-icon="plus"></i></button>
+          <span class="divider"></span>
+          <button class="ib" id="fit" title="Ajustar à tela (F)" aria-label="Ajustar à tela"><i data-icon="maximize"></i></button>
+        </div>
+        <div id="context" class="float" hidden></div>
+        <div class="status">
+          <span id="dimensions"></span>
+          <span class="desktop" id="hint">Arraste uma imagem ou cole com <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
+          <button class="mobile link" id="mobileDemo">Exemplo</button>
+        </div>
+      </section>
+      <section id="writer" hidden aria-label="Editor de texto e código">
+        <div class="section-head">
+          <h2>Original</h2>
+          <button class="link" id="demoText">Usar exemplo</button>
+          <button class="btn small" id="markText"><i data-icon="highlighter"></i>Proteger seleção</button>
+        </div>
+        <textarea id="original" placeholder="Cole seu texto, código ou log aqui…" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" aria-label="Texto original"></textarea>
+        <div class="section-head">
+          <h2>Cópia tratada</h2>
+          <span id="chars" class="mono"></span>
+        </div>
+        <pre id="result" tabindex="0" aria-label="Prévia da cópia tratada"></pre>
+      </section>
+      <aside aria-label="Inspetor">
+        <div class="side-head"><h2>Inspetor</h2><button class="ib" id="inspectHelp" aria-label="Como revisar" title="Como revisar"><i data-icon="info"></i></button></div>
+        <div id="tabs">
+          <button id="content" aria-pressed="true">Conteúdo <span id="total"></span></button>
+          <button id="meta">Metadados <span id="metaTotal"></span></button>
+        </div>
+        <div id="panel">
+          <div id="findings">
+            <button class="btn" id="ocr" disabled><i data-icon="scan-text"></i>Detectar com OCR</button>
+            <p id="ocrStatus" role="status" class="sub" hidden></p>
+            <div class="row"><h3 id="found">Dados sensíveis</h3><button class="link" id="applyAll">Proteger tudo</button></div>
+            <div id="items"></div>
+            <button class="link" id="more" hidden>Ver mais</button>
+            <button class="link" id="restore" hidden>Rever ignorados</button>
+            <div id="styles"><div class="row"><h3>Estilo da tarja</h3><button class="link" id="useStyle" title="Aplicar estilo a todas as tarjas do recorte">Aplicar a todas</button></div><div id="swatches"></div></div>
+          </div>
+          <div id="metadata" hidden></div>
+        </div>
+        <div class="side-foot"><i data-icon="shield-check"></i><p>Seus dados ficam neste dispositivo.</p></div>
+      </aside>
+    </div>
+    <section id="batch" hidden>
+      <div class="batch-heading"><h1>Processar em lote</h1><p>Revise cada arquivo e salve as cópias verificadas em um ZIP.</p></div>
+      <button id="addBatch" class="drop"><i data-icon="files"></i><strong>Escolher arquivos</strong><span>Imagens, textos, códigos ou logs · até 20 arquivos</span></button>
+      <div id="queue"></div>
+    </section>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="dialog-heading"><h2 id="modalTitle"></h2><button id="close" class="ib" aria-label="Fechar"><i data-icon="x"></i></button></div>
+    <div id="dialogBody"></div><div id="dialogActions"></div>
+  </dialog>
+  <div id="dropCover" hidden><i data-icon="file-up"></i>Solte para abrir localmente</div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

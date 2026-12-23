@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "DevnHack Redact · Prévia local",
+  "description": "Abre o editor de imagens e textos da DevnHack em uma aba local.",
+  "version": "0.1.0",
+  "action": { "default_title": "Abrir DevnHack Redact" },
+  "background": { "service_worker": "abrir.js" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

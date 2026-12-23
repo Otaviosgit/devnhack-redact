@@ -1,0 +1,14 @@
+{
+  "name": "devnhack-redact",
+  "version": "0.1.0",
+  "description": "Editor local para proteger dados em capturas de tela, textos e logs.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "portable": "node portable.mjs",
+    "check:portable": "node portable.mjs --check",
+    "test": "node --test --test-concurrency=2 tests/*.test.mjs && node tests/ocr.mjs"
+  }
+}
