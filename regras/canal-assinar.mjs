@@ -1,6 +1,6 @@
 // O job com o segredo só interpreta campos de tamanho limitado do cabeçalho.
 // Ele não recebe o catálogo novo nem importa os coletores ou o motor.
-import {createPrivateKey,createPublicKey,sign} from 'node:crypto'
+import {createPrivateKey,createPublicKey,randomBytes,sign,verify} from 'node:crypto'
 import {appendFileSync,readFileSync} from 'node:fs'
 import {signedBytes,verifyHeader} from '../public/core/catalog.js'
 import {initialPack,pinnedKey} from '../public/assets/rules/initial.js'
@@ -60,21 +60,36 @@ export async function signProposal(candidate,previous,appVersion,key,expectedKey
   return signature
 }
 
+// A prova não representa uma edição e não é gravada no canal nem nas saídas do job.
+export function testSigner(key,expectedKey){
+  const publicKey=createPublicKey({key:Buffer.from(expectedKey,'base64'),type:'spki',format:'der'})
+  check(publicKey.asymmetricKeyType==='ec'&&publicKey.asymmetricKeyDetails.namedCurve==='prime256v1')
+  const challenge=Buffer.concat([Buffer.from('devnhack-redact/teste-do-assinante/v1\0'),randomBytes(32)])
+  const signature=sign('sha256',challenge,key)
+  check(verify('sha256',challenge,publicKey,signature))
+}
+
 async function run(){
+  const testOnly=process.env.REDACT_TEST_ONLY==='true'
   if(!process.env.REDACT_RULES_KEY){
+    if(testOnly)throw Error()
     console.log('::warning::Canal inativo. Falta o segredo de Actions REDACT_RULES_KEY. Consulte docs/AUTOMACAO.md. Nenhuma alteração.')
     return
   }
   const previous=JSON.parse(readFileSync(new URL('../canal/manifest.json',import.meta.url),'utf8'))
   await verifyManifest(previous)
-  const candidate=JSON.parse(process.env.REDACT_PROPOSAL)
-  proposal(candidate,previous,version)
+  const candidate=testOnly?null:proposal(JSON.parse(process.env.REDACT_PROPOSAL),previous,version)
   const encoded=process.env.REDACT_RULES_KEY
   delete process.env.REDACT_RULES_KEY
   check(encoded.length<=512&&/^[a-zA-Z0-9+/]+={0,2}$/.test(encoded))
   const bytes=Buffer.from(encoded,'base64')
   try{
     const key=createPrivateKey({key:bytes,format:'der',type:'pkcs8'})
+    if(testOnly){
+      testSigner(key,pinnedKey)
+      console.log('Prova de assinatura verificada com a chave pública do Redact. Nenhuma edição foi emitida.')
+      return
+    }
     const signature=await signProposal(candidate,previous,version,key,pinnedKey)
     appendFileSync(process.env.GITHUB_OUTPUT,'signature='+signature+'\n')
   }finally{bytes.fill(0)}

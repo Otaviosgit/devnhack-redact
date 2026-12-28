@@ -27,6 +27,10 @@ O utilitário pede confirmação escrita, verifica o repositório, a permissão 
 
 Em **Actions → Atualizar catálogo YARA-X → Run workflow**, selecione `main`. Por padrão a execução manual só valida. Marcar **Gravar as regras verificadas no canal público** permite a atualização dos dados se houver mudança real e a chave estiver configurada.
 
+Para testar a configuração sem criar uma edição, marque **Testar a chave sem publicar**. Essa opção tem prioridade sobre a opção de gravação. A rotina confere as origens, verifica o manifesto existente, assina um desafio aleatório em memória e valida a resposta com a chave pública do aplicativo. Não grava a assinatura em logs ou saídas. O teste falha se o segredo estiver ausente ou incorreto. Confira que as etapas de validação e assinatura terminaram com sucesso e que o trabalho de gravação foi pulado. Essa prova não verifica a autorização de escrita do bot na branch.
+
+O código do workflow e os registros das execuções são públicos. O usuário que dispara uma execução manual pode ficar visível. As consultas dos coletores usam o executor do GitHub e não recebem arquivos nem hashes dos usuários. Não habilite depuração ao manipular segredos.
+
 A execução semanal está agendada para terça-feira às 08h37 UTC. O GitHub pode atrasar ou suprimir execuções em períodos de carga elevada. Os [agendamentos podem ser desativados após 60 dias sem atividade](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) em um repositório público. Confira a aba Actions periodicamente. Sem rede, com limite de API atingido, com alterações de licença ou com a manutenção interrompida, a última versão continua disponível. O fluxo não produz commits vazios para manter o agendamento.
 
 Cada etapa usa uma máquina limpa.

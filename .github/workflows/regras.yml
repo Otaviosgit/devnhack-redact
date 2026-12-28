@@ -4,6 +4,11 @@ on:
     - cron: '37 8 * * 2'
   workflow_dispatch:
     inputs:
+      testar_chave:
+        description: Testar a chave sem publicar, mesmo se a opção de gravar estiver marcada
+        type: boolean
+        required: false
+        default: false
       publicar:
         description: Gravar as regras verificadas no canal público
         type: boolean
@@ -45,8 +50,9 @@ jobs:
   assinar:
     needs: validar
     if: >-
-      needs.validar.outputs.proposal != '' &&
-      (github.event_name == 'schedule' || inputs.publicar == true)
+      (github.event_name == 'workflow_dispatch' && inputs.testar_chave == true) ||
+      (needs.validar.outputs.proposal != '' &&
+      (github.event_name == 'schedule' || inputs.publicar == true))
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -61,16 +67,17 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
-      - name: Assinar somente o cabeçalho verificado
+      - name: Conferir a chave ou assinar o cabeçalho verificado
         id: assinatura
         env:
           REDACT_RULES_KEY: ${{ secrets.REDACT_RULES_KEY }}
+          REDACT_TEST_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.testar_chave == true }}
           REDACT_PROPOSAL: ${{ needs.validar.outputs.proposal }}
         run: node --permission --allow-fs-read=. --allow-fs-write="$GITHUB_OUTPUT" regras/canal-assinar.mjs
 
   atualizar:
     needs: [validar, assinar]
-    if: needs.assinar.outputs.signature != ''
+    if: needs.assinar.outputs.signature != '' && inputs.testar_chave != true
     permissions:
       contents: write
     runs-on: ubuntu-24.04

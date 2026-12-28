@@ -12,7 +12,7 @@ import {initialPack,pinnedKey} from '../public/assets/rules/initial.js'
 import {verifyHeader} from '../public/core/catalog.js'
 import {publicText,makePack} from './atualizar.mjs'
 import {readChannel,prepareCandidate,publishData} from './canal.mjs'
-import {checkVersion,proposal,signProposal,unsigned,verifyManifest} from './canal-assinar.mjs'
+import {checkVersion,proposal,signProposal,testSigner,unsigned,verifyManifest} from './canal-assinar.mjs'
 
 const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)))
 const dir=join(root,'.local')
@@ -53,6 +53,21 @@ test('Sem configuração, a etapa de assinatura avisa e não produz assinatura',
   assert.match(run.stdout,/Canal inativo/)
   assert.doesNotMatch(run.stdout,/signature=/)
 })
+test('Diagnóstico manual confere o par, exige configuração e não emite dados',()=>{
+  const key=pair()
+  assert.equal(testSigner(key,publicText(key)),undefined)
+  assert.throws(()=>testSigner(pair(),publicText(key)))
+  const env={REDACT_TEST_ONLY:'true'}
+  if(process.platform==='win32')env.SystemRoot=process.env.SystemRoot
+  for(const value of ['',key.export({format:'der',type:'pkcs8'}).toString('base64')]){
+    const result=spawnSync(process.execPath,['regras/canal-assinar.mjs'],{
+      cwd:root,encoding:'utf8',env:{...env,REDACT_RULES_KEY:value}})
+    assert.equal(result.status,1)
+    assert.equal(result.stdout,'')
+    assert.match(result.stderr,/Assinatura recusada/)
+    if(value)assert.ok(!result.stderr.includes(value))
+  }
+})
 test('Gatilhos e fronteiras do fluxo de manutenção',()=>{
   const yaml=readFileSync(join(root,'.github','workflows','regras.yml'),'utf8')
   assert.match(yaml,/^  schedule:$/m)
@@ -61,6 +76,8 @@ test('Gatilhos e fronteiras do fluxo de manutenção',()=>{
   assert.match(yaml,/repository\.visibility == 'public'/)
   assert.match(yaml,/github\.repository == 'Otaviosgit\/devnhack-redact'/)
   assert.match(yaml,/github\.ref == 'refs\/heads\/main'/)
+  assert.match(yaml,/REDACT_TEST_ONLY: .*workflow_dispatch.*inputs\.testar_chave == true/)
+  assert.match(yaml,/needs\.assinar\.outputs\.signature != '' && inputs\.testar_chave != true/)
   assert.equal(yaml.match(/contents: write/g)?.length,1)
   assert.equal(yaml.match(/secrets\.REDACT_RULES_KEY/g)?.length,1)
   assert.equal(yaml.match(/persist-credentials: false/g)?.length,3)
