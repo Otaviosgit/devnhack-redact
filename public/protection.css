@@ -1,0 +1,132 @@
+/* Controles da próxima análise */
+.mode-heading,#scanModes,#scanModes label,.catalog-head,.catalog-tabs,.source-title,.source-row,.source-toggle,.active-filter{display:flex;align-items:center}
+.mode-heading,.catalog-head,.source-title,.source-row{justify-content:space-between;flex-wrap:wrap;gap:5px 12px}
+.mode-heading{margin:18px 0 9px;font-size:14px;font-weight:550}
+#modeAdvice{font-size:13px;font-weight:430;color:#ceebae}
+#scanModes{padding:4px;gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#scanModes label{min-width:0;flex:1;min-height:44px;justify-content:center;gap:6px;border-radius:8px;cursor:pointer;color:#c4c8c1;font-weight:540;font-size:14px}
+#scanModes input{margin:0;accent-color:var(--lime);width:13px;height:13px;cursor:pointer;flex:none}
+#scanModes label:has(:checked){background:#b1ff3616;box-shadow:inset 0 0 0 1px #b1ff3645;color:var(--lime)}
+#scanModes label:has(:disabled){opacity:.65;cursor:default}
+#scanModes label:has(:focus-visible),.source-toggle:has(:focus-visible),.catalog select:focus-visible,.catalog summary:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+#scanModes input:focus-visible,.source-toggle input:focus-visible{outline:0}
+#protection #modeInfo{margin-top:9px;font-size:13px;line-height:1.45;color:#bdc2b9}
+#protection #modeInfo.warning{color:var(--warn)}
+#protection .rules-heading{align-items:center;gap:2px 7px;margin:15px 0 10px}
+#catalogCount{font-weight:550}
+#protection .rule-caption{display:block;color:var(--muted);font-size:13px}
+#viewRules{gap:5px;min-height:44px}
+#viewRules .icon{width:16px;height:16px}
+#protection[data-valid=no] .coverage,#protection[data-valid=no] .coverage-key{display:none}
+#protection .shield-data{margin-top:14px}
+#toProtection{display:none}
+
+/* Atualizações e cópia da base pública */
+#updateSettings{padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#downloads #updateSettings summary{display:flex;align-items:center;gap:7px;min-height:46px;font-size:14px;font-weight:560}
+#updateSettings summary::-webkit-details-marker{display:none}
+#updateSettings summary .icon{width:16px;height:16px;flex:none;color:var(--muted)}
+#updateSettings[open] summary .icon{transform:rotate(180deg)}
+#ruleMode{margin-left:auto;color:var(--lime);font-size:13px;font-weight:500;text-align:right}
+#downloads #updateSettings p,#downloads #transferRules p,#updateStorage{font-size:13px}
+#downloads #updateSettings p{margin:0 0 11px}
+#downloads #updateIntro{color:var(--fg)}
+.update-choices,.transfer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.update-choices button,#transferRules button{border-radius:8px;min-height:44px;gap:6px;font-size:13px;white-space:normal}
+.update-choices button{border:1px solid var(--line);color:#c4c8c1}
+.update-choices button[aria-pressed=true]{background:#b1ff3616;color:var(--lime);border-color:#b1ff3645}
+.update-choices .icon,.transfer-actions .icon,#appUpdate .icon{width:16px;height:16px;flex:none}
+#protection #refreshRules,#appUpdate,#updateStorage{margin-top:10px}
+#protection #refreshRules{min-height:44px}
+@media(hover:hover){
+  .update-choices button:enabled:hover{border-color:var(--lime)}
+  #appUpdate:hover{color:var(--fg)}
+}
+@media(forced-colors:active){
+  .update-choices button[aria-pressed=true]{border:3px double Highlight}
+}
+#appUpdate{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--lime);font-size:14px;text-underline-offset:3px}
+#appUpdate:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:5px}
+#downloads #transferRules summary,#downloads #ruleInfo summary{margin-top:6px;min-height:44px;padding:12px 0;font-size:14px;font-weight:450;color:#ccd1ca}
+#downloads #transferRules p{margin-top:0}
+#ruleHistory{margin:0;padding:0;list-style:none}
+#ruleHistory li{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+#ruleHistory time{font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(min-width:851px) and (max-width:980px),(max-width:360px){
+  .update-choices button{flex-direction:column;gap:5px;padding:7px 4px}
+  #updateSettings{padding-inline:9px}
+  #downloads #updateSettings summary{gap:4px;font-size:13px}
+}
+
+/* Inventário assinado, modos e filtros locais */
+#modal:has(.catalog) .dialog-heading{position:sticky;top:0;z-index:1;background:#141715}
+#modal:has(.catalog){height:min(92dvh,850px);scroll-padding-top:80px}
+.catalog{overflow-wrap:anywhere}
+.catalog-head{gap:12px;margin-bottom:16px}
+.catalog-head p{font-size:14px}
+.catalog-tabs{gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px}
+.catalog-tabs button{min-height:40px;font-size:14px;color:#c4c8c1;border-radius:8px;padding:0 16px}
+.catalog-tabs button[aria-pressed=true]{background:#b1ff3616;box-shadow:inset 0 0 0 1px #b1ff3645;color:var(--lime)}
+.rule-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,24%) auto;align-items:center;gap:10px;margin:12px 0}
+.catalog .rule-search{grid-template-columns:minmax(0,1fr) minmax(160px,auto);margin:0;gap:10px}
+#dialogBody .catalog .rule-search input,.catalog select{margin:0;min-width:0;width:100%;min-height:44px;border:1px solid #ffffff38;border-radius:8px;background:#080a09;padding:8px 10px;font-size:14px}
+.active-filter{gap:8px;font-size:14px;min-height:44px;cursor:pointer}
+.active-filter input,.source-toggle input{accent-color:var(--lime);height:18px;width:18px;margin:0;flex:none;cursor:pointer}
+.catalog .rule-pages{margin:12px 0}
+.catalog .rule-pages button,.catalog summary{min-height:44px}
+.catalog .rule-list li{gap:12px}
+.catalog .rule-list small{flex:none;width:32%;color:#bec3bc}
+.rule-state{display:block;color:var(--lime);font-size:13px;margin-bottom:4px;font-weight:520}
+.rule-state[data-active=no]{color:var(--muted)}
+.catalog .source-title{font-size:14px;margin-top:8px}
+.source-title button{min-height:44px}
+.source-list{padding:0;margin:0;list-style:none}
+.source-list li{border-top:1px solid var(--line);padding-top:14px}
+.source-row{display:flex;flex-wrap:nowrap}
+.source-row>div{min-width:0}
+.source-row strong{font-size:16px;font-weight:560}
+.source-channel{color:#ceebae;font-size:13px}
+.source-row small{display:block;font-size:13px;color:#c5cac1;margin-top:4px}
+.source-toggle{gap:9px;min-height:44px;flex:none;font-size:14px;cursor:pointer}
+.source-toggle:has(:disabled),.source-toggle input:disabled{cursor:default;color:var(--muted)}
+.source-toggle:has(:checked){color:var(--lime)}
+.catalog .license-note{margin:0 0 5px;font-size:14px}
+.catalog .license-note summary{color:#ceebae}
+.catalog .license-note pre{margin:0 0 12px;padding:12px;max-height:38dvh;overflow:auto;border-radius:9px;background:var(--bg);color:#c4c8c1;white-space:pre-wrap;word-break:break-word}
+.catalog .license-note p{margin:0 0 12px}
+@media(hover:hover){
+  #scanModes label:has(:enabled):hover,.catalog-tabs button:hover,.catalog summary:hover,#viewRules:hover{color:white}
+}
+@media(max-width:940px){
+  .rule-filters{grid-template-columns:minmax(0,1fr) auto}
+  .catalog .rule-search{grid-column:1/-1}
+}
+@media(max-width:850px){
+  #toProtection{display:inline-flex;min-height:44px;gap:7px;font-size:14px}
+  #toProtection .icon{width:16px;height:16px}
+}
+@media(max-width:600px){
+  .catalog-head{gap:9px;margin-bottom:12px}
+  .catalog-tabs{width:100%}
+  .catalog-tabs button{flex:1;padding-inline:4px;min-height:44px}
+  .rule-filters,.catalog .rule-search{gap:8px}
+  .catalog .rule-search{grid-template-columns:minmax(0,1fr)}
+  #dialogBody .catalog .rule-search input,.catalog select{font-size:16px}
+  .catalog .rule-list small{width:100%;margin-top:7px}
+  .catalog .rule-state{display:inline;margin:0}
+  .catalog .rule-state:after{content:" · "}
+  .source-row{flex-wrap:wrap;gap:0}
+  .source-list li{padding-top:16px}
+  .source-list .license-note summary{padding-top:10px}
+}
+@media(min-width:851px) and (max-width:1049px),(max-width:390px){
+  #scanModes label{font-size:13px;gap:4px}
+  #scanModes input{width:11px;height:11px}
+  #protection #viewRules{font-size:13px;gap:4px}
+}
+@media(max-width:345px){
+  #scanModes label{flex-direction:column;padding-block:6px}
+  #protection .mode-heading{font-size:13px}
+  #protection .protection-version{font-size:11px}
+  .catalog .rule-totals{font-size:12px}
+}

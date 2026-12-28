@@ -12,6 +12,8 @@ proximas/extensao/pacote-local/
 !.env.example
 .npmrc
 *.pem
+*.p8
+*.pkcs8
 *.key
 *.p12
 *.pfx
@@ -22,6 +24,8 @@ proximas/extensao/pacote-local/
 *.tmp
 *.bak
 /tmp/
+/.local/
+/Abrir Redact.exe
 /privado/
 /entradas/
 /saidas/

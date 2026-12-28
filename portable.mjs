@@ -4,6 +4,8 @@ import {posix} from 'node:path'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {assets} from './resources.mjs'
+import {manifestURL,packageURL,appVersion} from './public/core/channel.js'
+if(JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version!==appVersion)throw Error('Versão do aplicativo divergente.')
 
 function bytes(file){
   if(!assets.includes(file))throw Error('Recurso ausente na lista de distribuição.')
@@ -38,15 +40,18 @@ function bundle(file){
 bundle('app.js')
 const js='const modules=Object.create(null);\n'+[...built.values()].join('\n')
 const hash=createHash('sha256').update(js).digest('base64')
-const csp="default-src 'none'; script-src 'sha256-"+hash+"'; connect-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; base-uri 'none'; form-action 'none'"
-const css=read('fonts.css').replace(/url\(([^)]+)\)/g,(_,file)=>'url('+data(file,'font/woff2')+')')+'\n'+read('style.css')
+const csp="default-src 'none'; script-src 'sha256-"+hash+"' 'wasm-unsafe-eval'; worker-src blob:; connect-src "+manifestURL+" "+packageURL+"; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; base-uri 'none'; form-action 'none'"
+const css=read('fonts.css').replace(/url\(([^)]+)\)/g,(_,file)=>'url('+data(file,'font/woff2')+')')+'\n'+read('style.css')+'\n'+read('protection.css')
 const license=readFileSync(new URL('./LICENSE',import.meta.url),'utf8').replace(/\r\n/g,'\n')
 const licenses=[license,...assets.filter(n=>n.endsWith('.txt')).map(read)].join('\n\n').replaceAll('&','&amp;').replaceAll('<','&lt;')
+  // Entidades preservam exatamente os espaços finais das licenças originais.
+  .replace(/ +$/gm,spaces=>'&#32;'.repeat(spaces.length))
 const html=read('index.html')
-  .replace('<meta charset="utf-8">','<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="'+csp+'">')
+  .replace('<meta charset="utf-8">','<meta charset="utf-8">\n  <meta http-equiv="x-dns-prefetch-control" content="off">\n  <meta http-equiv="Content-Security-Policy" content="'+csp+'">')
   .replaceAll('marca.svg',data('marca.svg','image/svg+xml'))
   .replace(/^ *<link rel="stylesheet" href="fonts.css">\n/m,'')
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
+  .replace(/^ *<link rel="stylesheet" href="protection.css">\n/m,'')
   .replace('<script type="module" src="app.js"></script>',()=>'<script type="module">'+js+'</script>')
   .replace('</body>',()=>'<template id="licencas">'+licenses+'</template>\n</body>')
 const target=new URL('./Redact.html',import.meta.url)

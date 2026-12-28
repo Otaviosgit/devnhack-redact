@@ -6,6 +6,7 @@ import {board,edits,intersects} from './ui/board.js'
 import {sample,sampleText} from './ui/sample.js'
 import {review} from './ui/review.js'
 import {icon} from './ui/icons.js'
+import {downloadDesk} from './ui/downloads.js'
 
 const $=id=>document.getElementById(id)
 const all=selector=>document.querySelectorAll(selector)
@@ -33,6 +34,7 @@ function notify(message) {
   $('toast').textContent=message;$('toast').hidden=false
   timer=setTimeout(()=>{$('toast').hidden=true;$('toast').textContent=''},4500)
 }
+const downloads=downloadDesk({notify,modal,clearSession:()=>$('clear').click()})
 const dialog=$('modal')
 function modal(title,{wide=false}={}) {
   editor.endIntro()
@@ -64,21 +66,34 @@ function save(blob,name) {
 }
 const bundled=['chrome-extension:','file:'].includes(location.protocol)
 let offline=bundled
-if('serviceWorker' in navigator&&location.protocol==='http:') {
-  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{offline=true}).catch(()=>notify('O modo offline não está disponível neste navegador.'))
+if('serviceWorker' in navigator&&!bundled) {
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{offline=true}).catch(()=>notify('O modo offline não está disponível neste navegador.'))
 }
 function help(kind) {
   const {body}=modal({privacy:'Privacidade e uso offline',help:'Como usar o Redact',keys:'Atalhos de teclado',inspectHelp:'Como revisar'}[kind])
   function part(title,text) {body.append(el('h3','',title),el('p','',text))}
-  if(kind==='keys'){
+  if(mode==='downloads'&&kind==='keys'){
+    part('Ctrl + O','Selecionar um arquivo para a triagem local.')
+    part('Enter','Verificar o link ou comparar o SHA-256 no campo em foco.')
+  }else if(kind==='keys'){
     for(const [key,label] of [['Ctrl + O','Abrir arquivo'],['Ctrl + V','Colar imagem ou texto'],['Ctrl + Z / Ctrl + Y','Desfazer / refazer'],['V / R / C / T / H','Seleção / tarja / recorte / texto / mão'],['F / + / −','Ajustar / ampliar / reduzir'],['Enter','Iniciar ou aplicar área com foco na imagem'],['Setas','Mover seleção ou visualização'],['Shift + setas','Mover de 10 em 10 px'],['Alt + setas','Ajustar largura ou altura'],['Delete / Esc','Excluir / cancelar'],['Ctrl + Enter','Verificar e exportar']]){
       const row=el('div','keys');row.append(el('span','',label),el('kbd','',key));body.append(row)
     }
   }else if(kind==='privacy'){
-    part('Processamento local','Imagens, textos e resultados ficam na memória desta aba. O aplicativo não envia seu conteúdo nem usa telemetria. Limpar a sessão descarta as edições e o histórico.')
+    part('Processamento local','Edições, hashes e resultados ficam na memória da aba. O Redact não envia seu conteúdo pela internet. Limpar a sessão descarta as edições, o histórico, a análise e a lista de bloqueio.')
+    part('YARA-X no navegador','Ao escolher um arquivo, o Redact compara os bytes com regras locais em WebAssembly. Nenhum arquivo, trecho ou hash é enviado a serviços de reputação. A análise não executa o conteúdo e pode deixar riscos passar.')
+    part('Central de proteção','Escolha Essencial para economizar memória, Avançada para ampliar a análise ou Profunda para aplicar todas as regras das fontes ativas. Em Fontes e regras, confira data, autoria e licença. Cada mudança vale para o próximo arquivo e só nesta sessão.')
+    part('Atualizações da base',bundled?'O HTML local começa em modo offline estrito. Você pode importar uma base assinada ou autorizar uma consulta ao GitHub a cada 24 horas. O GitHub poderá ver seu IP e dados técnicos de conexão. Arquivos, nomes e hashes ficam no seu dispositivo.':'Com as atualizações automáticas ativas, o Redact consulta o canal do próprio servidor a cada 24 horas de uso online. Esse servidor pode ver seu IP e dados técnicos de conexão. Em Downloads, escolha Offline estrito para suspender as consultas.')
+    part('Preferências e histórico','O navegador pode lembrar a política de atualização e guardar bases públicas verificadas, revisões e horários. Limpar a sessão descarta os trabalhos. Para remover a base salva e as preferências, limpe os dados desta origem no navegador.')
+    part('ClamAV opcional',bundled||location.protocol==='https:'||document.querySelector('meta[name="redact-static"]')?'Esta edição não acessa o motor do computador. Para a varredura, use Abrir Redact.exe no Windows.':'Ao escolher Verificar com ClamAV, a aba passa os bytes ao auxiliar neste computador. Ele usa temporários e tenta removê-los ao terminar. Descartar solicita cancelamento. O processo local pode demorar a parar. Atualizar bases usa a internet e expõe dados técnicos ao distribuidor, sem enviar amostras.')
     part(offline?'Disponível offline':'Cache offline ainda indisponível',bundled?'O editor e as fontes acompanham esta versão local.':'O navegador pode guardar os arquivos da aplicação e as fontes para reabrir este endereço sem rede. O cache não inclui seus trabalhos.')
     part('O que fica fora do editor','Arquivos baixados e itens da área de transferência permanecem sob seu controle. Extensões, teclado, navegador e sistema podem ter seus próprios históricos.')
     part('Limites','A imagem final mantém dimensões e conteúdo visível. Contexto, esteganografia e dados não reconhecidos ainda podem identificar alguém. Outras plataformas podem alterar a cópia.')
+  }else if(mode==='downloads'){
+    part('1. Escolha uma entrada','Selecione um arquivo já baixado ou cole um endereço HTTP ou HTTPS. Os exemplos são fictícios. O Redact não visita o site nem executa arquivos.')
+    part('2. Confira os sinais','Para arquivos, o YARA-X aplica regras locais automaticamente. Testar YARA-X simula um perfil de gerenciamento de celular. Confira o tipo, os avisos e os limites. Compare o SHA-256 com o divulgado pelo fornecedor. Se tiver uma lista de bloqueio confiável, importe o TXT nesta aba.')
+    part('3. ClamAV opcional no Windows','No Windows x64, abra Abrir Redact.exe. Em Downloads, expanda ClamAV local para conferir a base. Escolha um arquivo e pressione Verificar com ClamAV. Mesmo sem detecções, confirme a origem por um canal conhecido.')
+    part('Descartar','Limpar análise remove o resultado. A lista continua disponível até ser descartada ou até você limpar a sessão.')
   }else if(kind==='inspectHelp'){
     part('Localize e confira','Selecione uma linha para localizar o trecho. Use + para proteger e o alvo para ajustar a área. Uma linha com ✓ já tem proteção. Excluir uma tarja exige confirmação.')
     part('OCR local','O leitor procura padrões em texto horizontal com bom contraste. Confira as bordas de cada tarja. Fotos, texto pequeno e fontes diferentes podem gerar erros ou omissões.')
@@ -174,7 +189,11 @@ function change(next,member=null,intro=false){
   stopScan();loadToken++
   batchJob=member;mode=next;section='content';selectedId=null;pageSize=60;currentStyle='solid'
   all('[data-mode]').forEach(b=>pressed(b,b.dataset.mode===(member?'batch':mode)))
-  $('desk').hidden=mode==='batch';$('batch').hidden=mode!=='batch'
+  $('downloads').hidden=mode!=='downloads'
+  document.querySelector('.bar').hidden=mode==='downloads'
+  $('dropCover').lastChild.textContent=mode==='downloads'?'Solte para verificar':'Solte para abrir localmente'
+  if(mode!=='downloads')downloads.leave()
+  $('desk').hidden=mode==='batch'||mode==='downloads';$('batch').hidden=mode!=='batch'
   $('workspace').hidden=mode!=='image';$('writer').hidden=mode!=='text'
   $('open').hidden=!!member;$('backBatch').hidden=!member
   $('mobileDemo').hidden=!!member||!current()
@@ -314,7 +333,7 @@ function panel(){
   $('styles').hidden=!img||!j
   $('items').replaceChildren()
   $('metadata').replaceChildren()
-  if(mode==='batch')return
+  if(mode==='batch'||mode==='downloads')return
   if(section==='meta')return metadata(j)
   $('ocr').hidden=!img;$('ocr').disabled=!j
   if(!scan)$('ocr').innerHTML=icon('scan-text')+'Detectar com OCR'
@@ -484,12 +503,13 @@ function replace(j){
 }
 async function loadDemo(first=false){
   const id=++loadToken
+  const start=first&&location.hash==='#downloads'?'downloads':'image'
   const load=async()=>{
     try{
       const result=await sample()
       if(id!==loadToken)return
-      dispose(imageJob);imageJob=imageDoc(result,true);change('image',null,true)
-    }catch{if(id===loadToken){change('image');notify('Exemplo indisponível. Escolha uma imagem local.')}}
+      dispose(imageJob);imageJob=imageDoc(result,true);change(start,null,start==='image')
+    }catch{if(id===loadToken){change(start);notify('Exemplo indisponível. Escolha uma imagem local.')}}
   }
   if(!first&&imageJob)ask('Abrir exemplo?','A edição da imagem atual será descartada.','Abrir exemplo',load)
   else await load()
@@ -497,6 +517,7 @@ async function loadDemo(first=false){
 for(const id of ['demo','mobileDemo'])on(id,()=>loadDemo())
 const allowedText=/\.(txt|log|md|jsonl?|csv|tsv|ya?ml|xml|html?|css|jsx?|tsx?|mjs|cjs|py|rb|go|rs|php|sh|sql|swift|java|c|cpp|h|cs|ps1|conf|ini|env|toml)$/i
 function choose(){
+  if(mode==='downloads')return downloads.choose()
   $('input').accept=mode==='image'?'image/png,image/jpeg,image/webp':mode==='text'?'text/*,.txt,.log,.md,.json,.js,.ts,.py,.env,.yml,.csv,.sql,.html,.css,.xml,.sh,.conf,.ini':''
   $('input').click()
 }
@@ -520,7 +541,9 @@ function insert(j){
 }
 let busy=false
 async function receive(files) {
-  if(!files.length||busy||dialog.open||batchJob)return
+  if(!files.length||dialog.open||batchJob)return
+  if(mode==='downloads')return downloads.receive(files)
+  if(busy)return
   const many=mode==='batch'||files.length>1
   stopScan();panel();actions()
   if(many&&queue.length+files.length>20)return notify('O lote aceita até 20 arquivos.')
@@ -564,7 +587,7 @@ window.addEventListener('drop',e=>{
 window.addEventListener('paste',e=>{
   if(dialog.open||batchJob)return
   if(e.clipboardData.files.length){e.preventDefault();receive(Array.from(e.clipboardData.files));return}
-  if(e.target===$('original'))return
+  if(mode==='downloads'||e.target===$('original'))return
   const value=e.clipboardData.getData('text/plain')
   if(value){
     e.preventDefault()
@@ -572,6 +595,7 @@ window.addEventListener('paste',e=>{
   }
 })
 function clear(){
+  downloads.reset()
   close()
   stopScan();loadToken++
   for(const url of urls)URL.revokeObjectURL(url)
@@ -584,7 +608,7 @@ function clear(){
   change('image')
   void /^$/.test('')
 }
-on('clear',()=>ask('Limpar sessão?','Imagens, textos, lote e histórico serão descartados desta aba. Downloads e área de transferência ficam sob seu controle.','Limpar sessão',clear))
+on('clear',()=>ask('Limpar sessão?','Imagens, textos, lote, histórico, análise e lista de bloqueio serão descartados desta aba. Os arquivos salvos e a área de transferência ficam sob seu controle.','Limpar sessão',clear))
 window.addEventListener('pagehide',clear)
 on('verify',async()=>{
   if($('verify').disabled)return
@@ -613,6 +637,7 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase()
   if(e.ctrlKey||e.metaKey){
     if(k==='o'&&!batchJob){e.preventDefault();choose()}
+    if(mode==='downloads')return
     if(k==='enter'){e.preventDefault();$('verify').click()}
     if(k==='z'||k==='y'){e.preventDefault();history(k==='y'||e.shiftKey)}
     return
@@ -624,3 +649,6 @@ window.addEventListener('keydown',e=>{
 actions()
 $('ocr').disabled=true
 loadDemo(true)
+window.addEventListener('hashchange',()=>{
+  if(location.hash==='#downloads'&&!dialog.open&&mode!=='downloads')change('downloads')
+})

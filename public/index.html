@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a09">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="description" content="Proteja imagens, textos e logs antes de compartilhar. Processamento local no navegador.">
+  <meta name="description" content="Proteja imagens, textos e logs. Verifique indícios de risco em arquivos e links no próprio navegador.">
   <title>DevnHack Redact</title>
   <link rel="icon" href="marca.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="protection.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
       <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Imagem</button>
       <button data-mode="text"><i data-icon="code-xml"></i>Texto e código</button>
       <button data-mode="batch"><i data-icon="layers"></i>Lote</button>
+      <button data-mode="downloads"><i data-icon="file-search"></i>Downloads</button>
     </nav>
     <div class="utilities">
       <button id="privacy"><i data-icon="shield-check"></i>100% local</button>
@@ -43,6 +45,204 @@
       <span class="divider"></span>
       <button class="ib" id="clear" title="Limpar sessão" aria-label="Limpar sessão"><i data-icon="trash-2"></i></button>
       <button class="btn primary" id="verify" disabled><i data-icon="download"></i><span>Verificar e exportar</span></button>
+    </section>
+    <section id="downloads" aria-labelledby="downloadTitle" hidden>
+      <div class="inspect-wrap">
+        <div class="inspect-head">
+          <div>
+            <div class="inspect-label"><i data-icon="scan-line"></i> Triagem local</div>
+            <h1 id="downloadTitle">Antes de abrir<span>.</span></h1>
+          </div>
+          <div class="switch-input" role="group" aria-label="Tipo de verificação">
+            <button id="byFile" aria-pressed="true"><i data-icon="file-search"></i>Arquivo</button>
+            <button id="byLink" aria-pressed="false"><i data-icon="globe"></i>Link</button>
+          </div>
+        </div>
+        <input type="file" id="candidate" hidden>
+        <input type="file" id="indicators" accept=".txt,.sha256,text/plain" hidden>
+        <div class="inspect-grid">
+          <div class="inspect-main">
+            <div id="downloadStart" class="inspect-box">
+              <div class="scan-art" aria-hidden="true">
+                <svg viewBox="0 0 260 148" fill="none" stroke="currentColor">
+                  <g stroke-opacity=".25" stroke-dasharray="2 5"><path d="M0 74H260M130 0v148"/><circle cx="130" cy="74" r="70"/><circle cx="130" cy="74" r="55"/></g>
+                  <path d="M41 39V21h20m138 0h20v18m0 70v18h-20M61 127H41v-18" stroke-width="1.7"/>
+                  <g id="artFile" stroke-width="2" stroke-linejoin="round">
+                    <path fill="#131a10" d="M94 24h48l24 24v76H94z"/>
+                    <path d="M142 24v24h24M106 58h25M106 67h46M106 89h2m3 0h4m3 0h2m5 0h2m4 0h3m6 0h6m3 0h3m-46 9h6m3 0h2m4 0h5m4 0h2m3 0h2m3 0h3m3 0h6m-46 9h2m3 0h2m4 0h9m5 0h5m3 0h3m3 0h7"/>
+                  </g>
+                  <g id="artLink" stroke-width="4" stroke-linecap="round" hidden>
+                    <circle cx="130" cy="74" r="44"/><ellipse cx="130" cy="74" rx="21" ry="44"/><path d="M90 57h80m-80 34h80"/>
+                  </g>
+                  <path class="beam" d="M28 78h204" stroke-width="2.2"/>
+                </svg>
+              </div>
+              <div id="fileEntry">
+                <span class="engine-label"><i data-icon="scan-line"></i>YARA-X · WebAssembly</span>
+                <h2>Verifique um download</h2>
+                <p>Procure sinais de risco no próprio navegador, sem executar o arquivo nem enviá-lo à internet.</p>
+                <button class="btn primary" id="pickDownload"><i data-icon="folder-open"></i>Escolher arquivo</button>
+                <span class="mono" id="fileCapacity"></span>
+              </div>
+              <div id="linkEntry" hidden>
+                <h2>Confira o destino</h2>
+                <p>Veja o endereço do site sem visitá-lo. O Redact não segue redirecionamentos.</p>
+                <textarea id="candidateLink" rows="2" placeholder="https://exemplo.test/download" aria-label="Link para verificar" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                <button class="btn primary" id="checkLink"><i data-icon="search"></i>Verificar link</button>
+              </div>
+              <div class="examples">
+                <button class="try-example" id="downloadDemo">Usar exemplo fictício <i data-icon="arrow-right"></i></button>
+                <button class="try-example" id="yaraDemo" aria-label="Testar YARA-X com um perfil de celular fictício">Testar YARA-X <i data-icon="scan-eye"></i></button>
+              </div>
+            </div>
+            <div id="scanMeter" class="inspect-box" hidden>
+              <div class="meter-title"><i data-icon="scan-line"></i><strong id="scanPhase"></strong><span class="mono" id="scanVolume"></span><span class="mono" id="elapsedTime" aria-hidden="true"></span></div>
+              <progress id="fileProgress" aria-labelledby="scanPhase" max="100"></progress>
+              <p id="memoryInfo"></p>
+            </div>
+            <p id="inspectStatus" class="inspect-status" role="status" aria-live="polite"></p>
+            <button id="cancelDownload" class="btn" hidden>Cancelar análise</button>
+            <section class="inspect-box" id="downloadReport" aria-labelledby="verdict" hidden>
+              <div id="reportTop"></div>
+              <div id="verdictBox" aria-live="polite" aria-atomic="true">
+                <div class="verdict-row"><span id="verdictIcon"></span><h2 id="verdict" tabindex="-1"></h2></div>
+                <p id="nextStep"></p>
+              </div>
+              <section id="yaraResult" aria-labelledby="yaraTitle" hidden>
+                <div class="yara-line">
+                  <h3 id="yaraTitle"><i data-icon="scan-line"></i>YARA-X</h3>
+                  <span class="mono" id="yaraSummary"></span>
+                </div>
+                <p id="yaraDetail"></p>
+              </section>
+              <div id="alerts"></div>
+              <section id="clamPanel" aria-labelledby="clamTitle" hidden>
+                <div class="clam-header">
+                  <h3 id="clamTitle"><i data-icon="shield"></i>Antivírus local</h3>
+                  <button class="btn primary" id="runClam" aria-describedby="clamNotice"><i data-icon="scan"></i>Verificar com ClamAV</button>
+                </div>
+                <p id="clamNotice">Ao clicar, os bytes vão ao ClamAV deste computador. A análise usa uma cópia temporária local, sem enviar o arquivo pela internet.</p>
+                <span id="clamProgress" hidden aria-hidden="true"></span>
+                <button class="btn" id="cancelClam" hidden>Cancelar varredura</button>
+                <div id="clamResult" role="status" aria-live="polite" aria-atomic="true"></div>
+                <button id="clamFix" class="link" hidden>Configurar ClamAV <i data-icon="arrow-right"></i></button>
+              </section>
+
+              <div id="checked"></div>
+              <div id="omitted"></div>
+              <div class="inspect-actions">
+                <button class="btn primary" id="again"><i data-icon="plus"></i><span>Outro arquivo</span></button>
+                <button class="btn" id="forgetResult"><i data-icon="x"></i>Limpar análise</button>
+              </div>
+            </section>
+          </div>
+          <div class="inspect-rail">
+            <section class="inspect-box" id="protection" aria-labelledby="protectionTitle">
+              <div class="rail-title">
+                <h2 id="protectionTitle"><i data-icon="shield-check"></i>Central de proteção</h2>
+                <span class="mono protection-version">0.7.0</span>
+              </div>
+              <div class="mode-heading">
+                <span id="modeLabel">Próxima análise</span>
+                <span id="modeAdvice"></span>
+              </div>
+              <div id="scanModes" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeAdvice modeInfo"></div>
+              <p id="modeInfo"></p>
+              <div class="rules-heading">
+                <div role="status" aria-atomic="true">
+                  <strong id="activeCount">…</strong><span>de <b id="catalogCount">…</b></span>
+                  <span class="rule-caption">regras ativas</span>
+                </div>
+                <button class="link" id="viewRules" aria-haspopup="dialog" disabled>Fontes e regras <i data-icon="arrow-right"></i></button>
+              </div>
+              <div class="coverage" aria-hidden="true"><span id="detectBar"></span><span id="certBar"></span></div>
+              <div class="coverage-key"><span id="detectCount">Padrões</span><span id="certCount">Certificados</span></div>
+              <dl class="shield-data">
+                <div><dt>Assinatura da base</dt><dd id="ruleSignature">Conferindo…</dd></div>
+                <div><dt>Emissão da base</dt><dd id="sourceDate">—</dd></div>
+                <div><dt>Última consulta</dt><dd id="lastCheck">—</dd></div>
+              </dl>
+              <details id="updateSettings">
+                <summary>Atualizações <span id="ruleMode">Conferindo…</span><i data-icon="chevron-down"></i></summary>
+                <p id="updateIntro" hidden>Você já pode analisar arquivos. Escolha se o Redact poderá buscar novas regras.</p>
+                <p id="updatePrivacy"></p>
+                <div class="update-choices" role="group" aria-label="Atualizações da base">
+                  <button id="strictRules" aria-pressed="false" aria-describedby="updatePrivacy" disabled><i data-icon="wifi-off"></i>Offline estrito</button>
+                  <button id="autoRules" aria-pressed="false" aria-describedby="updatePrivacy" disabled><i data-icon="refresh-cw"></i>Automáticas</button>
+                </div>
+              </details>
+              <p id="updateStorage" class="warning" hidden></p>
+              <button id="refreshRules" class="btn small" disabled hidden><i data-icon="refresh-cw"></i>Atualizar agora</button>
+              <a id="appUpdate" target="_blank" rel="noreferrer noopener" hidden><span></span><i data-icon="external-link"></i></a>
+              <details id="transferRules">
+                <summary>Base assinada e histórico</summary>
+                <p>Importe um pacote JSON assinado do Redact ou exporte a base completa para outro dispositivo. A cópia contém apenas regras e dados públicos.</p>
+                <input type="file" id="importRules" accept=".json,application/json" aria-label="Pacote de regras assinado" hidden>
+                <div class="transfer-actions">
+                  <button id="pickRules" class="btn small" disabled><i data-icon="file-up"></i>Importar</button>
+                  <button id="exportRules" class="btn small" disabled><i data-icon="download"></i>Exportar</button>
+                </div>
+                <ol id="ruleHistory" aria-label="Eventos recentes da base"></ol>
+              </details>
+              <p id="ruleNotice" role="status"></p>
+              <details id="ruleInfo">
+                <summary>Como a base funciona</summary>
+                <p id="editionInfo"></p>
+                <p id="networkInfo"></p>
+                <p id="deviceInfo"></p>
+              </details>
+            </section>
+            <section class="inspect-box" id="clamControl" hidden>
+              <details id="clamSettings">
+                <summary><i data-icon="shield"></i>ClamAV local <i data-icon="settings-2"></i></summary>
+                <p id="clamStatus" role="status" aria-live="polite"></p>
+                <div id="clamMaintenance" hidden>
+                  <p id="updateNotice">Atualizar usa a internet. O FreshClam informa à rede de distribuição o IP, a versão, dados técnicos do sistema e o identificador da instalação. Nenhum arquivo seu ou hash acompanha a consulta.</p>
+                  <div class="list-buttons">
+                    <button class="btn small" id="updateClam" aria-describedby="updateNotice"><i data-icon="refresh-cw"></i>Atualizar bases</button>
+                    <button class="link" id="refreshClam">Conferir estado</button>
+                  </div>
+                </div>
+              </details>
+              <p id="clamHint">Escolha um arquivo e clique em “Verificar com ClamAV” no relatório.</p>
+            </section>
+            <section class="inspect-box" id="hashPanel" hidden>
+              <div class="rail-title"><h2>SHA-256</h2><button id="copyDigest" class="link"><i data-icon="copy"></i>Copiar</button></div>
+              <code id="digest"></code>
+              <p>O hash pode identificar o arquivo. Evite compartilhá-lo. Compare com o valor divulgado pelo fornecedor em um canal confiável.</p>
+              <label for="expectedHash">SHA-256 de referência</label>
+              <div class="compare">
+                <input id="expectedHash" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" placeholder="Cole 64 caracteres">
+                <button class="btn small" id="compareHash">Comparar</button>
+              </div>
+              <p id="match" role="status"></p>
+            </section>
+            <section class="inspect-box" id="scanGuide">
+              <h2 id="guideTitle">O que será verificado</h2>
+              <div id="guideChecks"></div>
+              <div class="av-note"><i data-icon="info"></i><p id="guideLimit"></p></div>
+              <details id="avDetails">
+                <summary>Outras opções de verificação</summary>
+                <p><strong>Windows</strong> · No Explorador, clique com o botão direito no arquivo. Em “Mostrar mais opções”, escolha a verificação com o Microsoft Defender, se disponível.</p>
+                <p>O Defender pode enviar metadados e amostras à nuvem conforme a configuração. Confira a política do dispositivo se o material for confidencial.</p>
+                <p>O Redact não aciona o Defender. Não abra um anexo inesperado para conferir seu conteúdo.</p>
+              </details>
+            </section>
+            <section class="inspect-box" id="blockPanel">
+              <details id="listDetails">
+                <summary>Lista de bloqueio local</summary>
+                <p>Opcional. Use uma lista confiável de arquivos suspeitos em TXT, um SHA-256 por linha, até 4 MiB. Só detecta correspondências exatas. A lista fica em memória nesta sessão.</p>
+                <div class="list-buttons">
+                  <button id="loadList" class="btn small"><i data-icon="file-up"></i>Importar lista</button>
+                  <button id="clearList" class="link" hidden>Descartar lista</button>
+                </div>
+              </details>
+              <p id="listStatus" role="status"></p>
+            </section>
+            <button id="clearDownloads" class="sub"><i data-icon="trash-2"></i>Limpar sessão</button>
+          </div>
+        </div>
+      </div>
     </section>
     <div id="desk">
       <section id="workspace" aria-label="Editor de imagem">

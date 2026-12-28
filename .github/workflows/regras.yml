@@ -1,0 +1,108 @@
+name: Atualizar catálogo YARA-X
+on:
+  schedule:
+    - cron: '37 8 * * 2'
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Gravar as regras verificadas no canal público
+        type: boolean
+        required: true
+        default: false
+
+permissions: {}
+concurrency:
+  group: redact-canal
+  cancel-in-progress: false
+
+jobs:
+  validar:
+    if: >-
+      github.repository == 'Otaviosgit/devnhack-redact' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      proposal: ${{ steps.preparo.outputs.proposal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Conferir as origens e testar a proposta com uma chave efêmera
+        id: preparo
+        run: |
+          mkdir -p .local
+          node --permission --allow-fs-read=. --allow-fs-write=.local --allow-fs-write="$GITHUB_OUTPUT" regras/canal.mjs --validar
+
+  assinar:
+    needs: validar
+    if: >-
+      needs.validar.outputs.proposal != '' &&
+      (github.event_name == 'schedule' || inputs.publicar == true)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      signature: ${{ steps.assinatura.outputs.signature }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Assinar somente o cabeçalho verificado
+        id: assinatura
+        env:
+          REDACT_RULES_KEY: ${{ secrets.REDACT_RULES_KEY }}
+          REDACT_PROPOSAL: ${{ needs.validar.outputs.proposal }}
+        run: node --permission --allow-fs-read=. --allow-fs-write="$GITHUB_OUTPUT" regras/canal-assinar.mjs
+
+  atualizar:
+    needs: [validar, assinar]
+    if: needs.assinar.outputs.signature != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Reproduzir a compilação e verificar a assinatura
+        env:
+          REDACT_PROPOSAL: ${{ needs.validar.outputs.proposal }}
+          REDACT_SIGNATURE: ${{ needs.assinar.outputs.signature }}
+        run: |
+          mkdir -p .local
+          node --permission --allow-fs-read=. --allow-fs-write=.local --allow-fs-write=canal regras/canal.mjs --montar
+      - name: Registrar apenas os dois arquivos de dados
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code --quiet -- . ':(exclude)canal/regras.json' ':(exclude)canal/manifest.json'
+          git add -- canal/manifest.json canal/regras.json
+          test "$(git diff --cached --name-only)" = "$(printf '%s\n' canal/manifest.json canal/regras.json)"
+          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Atualizar regras assinadas do Redact' -- canal/manifest.json canal/regras.json
+      - name: Atualizar a main sem sobrescrever alterações concorrentes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c core.hooksPath=/dev/null -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push https://github.com/Otaviosgit/devnhack-redact.git HEAD:refs/heads/main

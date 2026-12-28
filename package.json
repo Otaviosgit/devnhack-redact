@@ -1,14 +1,20 @@
 {
   "name": "devnhack-redact",
-  "version": "0.1.0",
-  "description": "Editor local para proteger dados em capturas de tela, textos e logs.",
+  "version": "0.7.0",
+  "description": "Editor local para proteger imagens, textos e logs e verificar sinais de risco em downloads e links.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
     "portable": "node portable.mjs",
+    "build:web": "node static.mjs",
+    "rules:update": "node regras/atualizar.mjs --atualizar",
+    "rules:watch": "node regras/atualizar.mjs --vigiar",
+    "test:webkit": "node tests/webkit-yara.mjs",
     "check:portable": "node portable.mjs --check",
+    "test:clamav": "node tests/clamav-real.mjs && node tests/clamav-sinal.mjs",
+    "build:windows": "node iniciador/compilar.mjs",
     "test": "node --test --test-concurrency=2 tests/*.test.mjs && node tests/ocr.mjs"
   }
 }

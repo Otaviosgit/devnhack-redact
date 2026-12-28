@@ -1,0 +1,60 @@
+DevnHack Redact 0.7.0 | Versão local de avaliação para Windows x64
+
+Para verificar sem instalar nada, abra Redact.html no Chrome atualizado.
+Em Downloads, use "Testar YARA-X" ou escolha o arquivo. O navegador aplica
+até 5.280 regras locais. Um resultado sem alertas não garante
+segurança. A análise pode ficar incompleta em navegadores incompatíveis.
+
+Escolha Essencial (1.600 regras), Avançada (3.600) ou Profunda (5.280).
+Os totais incluem todas as fontes da base inicial. Em "Fontes e regras",
+consulte as origens, as licenças e os autores e escolha suas fontes.
+A seleção vale só nesta sessão e para o próximo arquivo.
+O HTML portátil começa em modo offline estrito. Em Downloads, abra a Central
+de proteção e escolha Atualizações para permitir consultas ao GitHub. Ele
+poderá ver o IP e dados técnicos, sem receber os arquivos ou hashes. O Redact
+procura regras novas a cada 24 horas enquanto aberto e online. Para trocar
+pacotes sem uma consulta, use Base assinada e histórico. O aviso de uma nova
+versão do programa requer baixar o novo HTML para substituir o antigo.
+A edição Windows aberta pelo iniciador consulta só o canal da pasta local.
+A atualização da base do ClamAV é independente.
+
+Siga os passos abaixo para usar também o ClamAV no Windows.
+
+1. Extraia a pasta inteira para um local privado, gravável e sem sincronização.
+   O iniciador requer Windows x64 e .NET Framework 4.8. Reserve pelo menos
+   1,5 GiB livres, mais o tamanho do arquivo e 128 MiB para temporários.
+   Use apenas uma cópia de procedência conhecida. Este
+   iniciador de avaliação ainda não tem assinatura digital.
+
+2. Dê dois cliques em "Abrir Redact.exe". Se houver componentes em falta,
+   leia a tela de preparação. "Baixar e configurar" obtém as dependências
+   oficiais pela internet e confere os hashes antes do uso. O programa
+   funciona dentro desta pasta e não instala um serviço no Windows.
+
+3. Mantenha a janela de controle aberta. No navegador, em Downloads, expanda
+   "ClamAV local". Se faltarem bases ou estiverem antigas, leia o aviso e use
+   "Atualizar bases". É preciso internet para baixar as assinaturas.
+   Tanto a instalação inicial quanto a atualização expõem dados técnicos
+   de conexão ao distribuidor. A atualização também informa o identificador
+   do FreshClam. Não é necessário cadastro ou chave de API.
+
+4. Escolha um arquivo de até 1 GiB ou use o exemplo fictício. O YARA-X
+   examina arquivos até o limite indicado na tela, no máximo 256 MiB.
+   Para arquivos maiores só são verificados nome e SHA-256. No relatório,
+   clique em "Verificar com ClamAV". Só esse clique passa os bytes ao motor
+   neste computador. O auxiliar usa uma cópia temporária e tenta removê-la.
+   Não há envio do arquivo ou de seu hash para um serviço de reputação.
+   A análise pode levar alguns minutos. Confirme sempre a origem.
+   Um alerta exige cautela. Não há remoção ou quarentena automática.
+
+5. Use "Limpar sessão" para descartar o trabalho. Quando terminar, clique em
+   "Encerrar" na janela do Redact. Um trabalho já iniciado pode precisar terminar
+   antes da limpeza. O cache do navegador pode manter a interface offline.
+
+Redact.html inclui o YARA-X, sem conexão com o ClamAV.
+Use "Abrir Redact.exe" para a varredura local. O servidor escuta exclusivamente
+em http://127.0.0.1:4187/ e não deve ser exposto na rede.
+
+As licenças da aplicação e de terceiros acompanham os respectivos componentes.
+O motor ClamAV e o Node.js são obtidos separadamente na preparação.
+Informações oficiais em https://docs.clamav.net/ e https://nodejs.org/

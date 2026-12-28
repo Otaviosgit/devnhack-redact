@@ -3,49 +3,75 @@ import assert from 'node:assert/strict'
 import {crc32} from 'node:zlib'
 import {launch,url} from './browser.mjs'
 
-const resources=['/','/app.js','/style.css','/marca.svg','/fonts.css',
+const resources=['/','/app.js','/style.css','/protection.css','/marca.svg','/fonts.css',
   '/core/batch.js','/core/image.js','/core/image-input.js','/core/ocr.js','/core/png.js','/core/text.js',
+  '/core/download.js','/core/zip-review.js','/core/link-review.js','/ui/downloads.js','/ui/clamav.js',
+  '/core/yara.js','/core/yara-rules.js','/assets/yara-x/engine.js','/assets/yara-x/LICENSE.txt',
+  '/core/large.js','/assets/sha256/noble.js','/assets/sha256/LICENSE.txt','/core/catalog.js','/core/updates.js','/core/channel.js','/assets/rules/initial.js','/assets/rules/LICENSE.txt','/ui/protection.js',
   '/ui/board.js','/ui/icons.js','/ui/review.js','/ui/sample.js',
   '/assets/fonts/archivo.woff2','/assets/fonts/plex.woff2','/assets/fonts/archivo-OFL.txt',
   '/assets/fonts/ibmplexmono-OFL.txt','/assets/lucide-LICENSE.txt'].sort()
+const feed=new URL('assets/rules/feed.json',url).href
+const technical='redact-rules-v1:'+encodeURIComponent(new URL(url).pathname)
 async function profile(t){
   const browser=await launch()
   const context=await browser.newContext({locale:'pt-BR',reducedMotion:'reduce'})
-  const unexpected=[]
-  t.after(async()=>{await browser.close();assert.deepEqual(unexpected,[])})
+  const unexpected=[],checks=[]
+  t.after(async()=>{
+    await browser.close()
+    assert.deepEqual(unexpected,[])
+    assert.deepEqual(await Promise.all(checks),[true],'Esperada uma consulta pública sem dados ou credenciais')
+  })
   context.on('request',r=>{
     const target=new URL(r.url())
-    // A prévia abre o Blob do PNG verificado em memória, sem uma chamada HTTP.
-    if(target.protocol==='blob:'&&target.origin===new URL(url).origin&&r.method()==='GET'&&r.resourceType()==='image')return
+    if(target.href===feed){
+      checks.push(r.allHeaders().then(headers=>r.method()==='GET'&&r.postDataBuffer()===null&&
+        !!r.serviceWorker()&&!headers.cookie&&!headers.authorization&&!headers.referer,()=>false))
+      return
+    }
+    // O PNG e o script fixo do worker YARA-X vêm de Blobs da própria origem.
+    if(target.protocol==='blob:'&&target.origin===new URL(url).origin&&r.method()==='GET'&&['image','script'].includes(r.resourceType()))return
     if(r.method()!=='GET'||target.origin!==new URL(url).origin||target.search||!resources.concat('/sw.js').includes(target.pathname))unexpected.push('Requisição inesperada')
   })
   const p=await context.newPage()
   p.on('pageerror',e=>unexpected.push(e.name))
-  p.setDefaultTimeout(8000)
+  p.setDefaultTimeout(30000)
   await p.goto(url)
   await p.waitForSelector('#sheet')
   await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await p.waitForFunction(async({technical,feed})=>{
+    if(!await caches.has(technical))return false
+    return !!await (await caches.open(technical)).match(feed)
+  },{technical,feed})
   return p
 }
-test('Cache só de recursos, reabertura e inspeção sem acesso à rede',async t=>{
+test('Cache de recursos e estado público das regras, reabertura e inspeção offline',async t=>{
   const p=await profile(t)
-  const fingerprint=()=>p.evaluate(async()=>{
+  // Compare todos os bytes, inclusive binários, sem transcrever o pacote de
+  // regras ou conteúdo imprevisto no relatório de falhas.
+  const fingerprint=()=>p.evaluate(async({technical,feed})=>{
     const keys=await caches.keys()
-    const snapshots=[]
-    for(const key of keys){
-      const cache=await caches.open(key)
-      const contents=[]
-      for(const req of await cache.keys()){
-        const res=await cache.match(req)
-        contents.push([new URL(req.url).pathname,await res.text()])
-      }
-      snapshots.push(contents)
+    if(keys.length!==2||!keys.includes(technical))throw Error('Conjunto de caches inesperado')
+    const cache=await caches.open(technical)
+    const requests=await cache.keys()
+    if(requests.length!==1||requests[0].url!==feed||requests[0].method!=='GET')throw Error('Chave técnica inesperada')
+    const state=await (await cache.match(feed)).json()
+    if(Object.keys(state).sort().join(',')!=='checked,pack,previous'||state.pack!==null||state.previous!==null||
+      !Number.isSafeInteger(state.checked)||state.checked<=0||state.checked>Date.now())throw Error('Estado técnico inicial inesperado')
+    const key=keys.find(key=>key!==technical)
+    const app=await caches.open(key)
+    const contents=[]
+    for(const req of await app.keys()){
+      const target=new URL(req.url)
+      if(target.origin!==location.origin||target.search||req.method!=='GET')throw Error('Chave de recurso inesperada')
+      const bytes=await (await app.match(req)).arrayBuffer()
+      const hash=await crypto.subtle.digest('SHA-256',bytes)
+      contents.push([target.pathname,Array.from(new Uint8Array(hash))])
     }
-    return snapshots
-  })
+    return {key,contents,checked:state.checked}
+  },{technical,feed})
   const cached=await fingerprint()
-  assert.equal(cached.length,1)
-  assert.deepEqual(cached[0].map(a=>a[0]).sort(),resources)
+  assert.deepEqual(cached.contents.map(a=>a[0]).sort(),resources)
   await p.context().setOffline(true)
   const response=await p.reload()
   assert.equal(response.fromServiceWorker(),true)
@@ -62,7 +88,15 @@ test('Cache só de recursos, reabertura e inspeção sem acesso à rede',async t
   await p.waitForSelector('.copyText')
   assert.match(await p.innerText('.copyText'),/EMAIL_01/)
   await p.click('#close')
-  await p.click('#clear');await p.click('#dialogActions .primary')
+  await p.click('[data-mode=downloads]')
+  await p.click('#downloadDemo')
+  await p.waitForSelector('#digest')
+  assert.equal(await p.getAttribute('#yaraResult','data-state'),'complete')
+  assert.match(await p.innerText('#alerts'),/Extensão dupla/)
+  await p.click('#byLink')
+  await p.click('#downloadDemo')
+  assert.match(await p.innerText('#alerts'),/Texto antes de @/)
+  await p.click('#clearDownloads');await p.click('#dialogActions .primary')
   assert.deepEqual(await p.evaluate(async()=>[localStorage.length,sessionStorage.length,(await indexedDB.databases()).length,document.cookie]),[0,0,0,''])
   assert.deepEqual(await fingerprint(),cached)
 })
