@@ -1,0 +1,104 @@
+name: Renovar bases de links
+on:
+  schedule:
+    - cron: '13 4,10,16,22 * * *'
+  workflow_dispatch:
+    inputs:
+      testar_chave:
+        description: Somente conferir a chave de links, mesmo com a publicação selecionada
+        type: boolean
+        default: false
+      publicar:
+        description: Atualizar o canal de links, incluindo sua primeira edição
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency:
+  group: redact-canal-links
+  cancel-in-progress: false
+
+env:
+  REDACT_PUBLIC: ${{ github.event.repository.visibility == 'public' }}
+  REDACT_ENABLED: ${{ vars.REDACT_LINKS_ENABLED == 'true' }}
+  REDACT_DIAGNOSTIC: ${{ github.event_name == 'workflow_dispatch' && inputs.testar_chave == true }}
+  REDACT_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publicar == true }}
+
+jobs:
+  validar:
+    if: >-
+      github.repository == 'Otaviosgit/devnhack-redact' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.REDACT_LINKS_ENABLED == 'true'))
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Testar o canal com dados locais e assinaturas descartáveis
+        run: |
+          node --test tests/links-*.test.mjs
+          node --permission --allow-fs-read=. links/ci.mjs --ensaio
+      - name: Validar as quatro origens sem chave e sem gravar
+        if: github.event_name == 'workflow_dispatch' && !inputs.testar_chave && !inputs.publicar
+        run: node --permission --allow-fs-read=. links/ci.mjs --validar
+
+  diagnostico:
+    needs: validar
+    if: github.event_name == 'workflow_dispatch' && inputs.testar_chave == true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Verificar a chave dedicada sem publicar
+        env:
+          REDACT_LINKS_KEY: ${{ secrets.REDACT_LINKS_KEY }}
+        run: node --permission --allow-fs-read=. links/ci.mjs --diagnostico
+
+  renovar:
+    needs: validar
+    if: >-
+      (github.event_name == 'schedule' && vars.REDACT_LINKS_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publicar == true && !inputs.testar_chave)
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Ler a revisão de partida
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --permission --allow-fs-read=. --allow-fs-write="$RUNNER_TEMP/redact-links-origem.json" links/ci.mjs --ler
+      - name: Verificar o canal e coletar as fontes devidas
+        run: node --permission --allow-fs-read=. --allow-fs-read="$RUNNER_TEMP/redact-links-origem.json" --allow-fs-write="$RUNNER_TEMP/redact-links-proposta.json" links/ci.mjs --coletar
+      - name: Assinar índices conferidos sem acessar a rede
+        env:
+          REDACT_LINKS_KEY: ${{ secrets.REDACT_LINKS_KEY }}
+        run: node --permission --allow-fs-read=. --allow-fs-read="$RUNNER_TEMP/redact-links-proposta.json" --allow-fs-write="$RUNNER_TEMP/redact-links-assinado.json" links/ci.mjs --assinar
+      - name: Gravar e reler exclusivamente a branch de dados
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --permission --allow-fs-read=. --allow-fs-read="$RUNNER_TEMP/redact-links-assinado.json" links/ci.mjs --publicar
