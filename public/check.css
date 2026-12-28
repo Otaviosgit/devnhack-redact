@@ -1,0 +1,91 @@
+/* Redact & Check · a marca e a ação usam o verde. Cobertura tem texto próprio. */
+.brand{gap:.44em;font-size:clamp(20px,1.62vw,27px)}
+.brand img{width:1.8em}
+.brand small{display:block;font:500 10px/1.1 Plex,monospace;letter-spacing:.16em;text-transform:uppercase;color:#afb4af;margin-top:4px}
+.brand span{font-weight:620;margin-left:.02em}
+#domainTitle{display:flex;align-items:center;gap:10px}
+#domainTitle .icon{color:var(--lime)}
+#privacy{white-space:nowrap}
+.beam{animation:none;opacity:.68}
+#downloadReport{padding:clamp(18px,2.1vw,32px)}
+#reportTop bdi.actual-host{color:#C3C9C1;font-size:clamp(18px,2vw,25px);max-width:100%;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}
+#reportTop .actual-host strong{font:inherit;font-weight:600;color:var(--fg);background:#ffffff0b}
+#reportTop .domain-name{flex-basis:100%;font-size:14px;margin-top:3px}
+#verdictBox .case-label{display:block;font:500 11px/1.5 Plex,monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:7px}
+#verdictBox #advice{color:var(--fg);font-weight:530}
+#gapTitle:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
+#verdictBox:has(#verdict:focus-visible){outline:1px solid #ffffff52;outline-offset:3px}
+#technical{border-top:1px solid var(--line);padding-top:18px;margin-top:22px}
+#technical #checked{border:0;padding-top:0;margin-top:12px}
+#easyExplanation{margin-top:12px}
+#downloads #easyExplanation summary{display:list-item;list-style-position:inside;color:var(--lime);font-size:14px;font-weight:500;padding:5px 0}
+#easyExplanation p{color:#e4e6df;margin:4px 0}
+#easyExplanation small{color:var(--muted);font-size:12px}
+.coverage-note{display:flex;align-items:flex-start;gap:12px;margin:16px 0 21px}
+.coverage-note>.icon{margin-top:2px;color:var(--muted)}
+.coverage-note strong{font-weight:560}
+#shareReview{border-block:1px solid var(--line);padding:19px 0;margin-bottom:16px}
+#shareTitle{display:flex;align-items:center;gap:10px;font-size:18px}
+#shareTitle .icon{color:#c4c7c1}
+#shareReview.sensitive #shareTitle,#shareReview.sensitive #shareTitle .icon{color:var(--warn)}
+#shareAdvice,#scopeLimit{margin-top:5px;color:#c1c6be}
+#domainPanel p{margin:8px 0}
+#domainPanel #domainStatus{font:500 12px/1.5 Plex,monospace;color:#dedfdd}
+#consultDomain{margin-top:9px;width:100%}
+#readingGap{border-color:#ffba7466;margin-bottom:18px}
+#readingGap h2{color:var(--warn)}
+#readingGap p{margin:9px 0}
+.settings-view{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2.9fr);gap:28px;min-height:335px}
+.settings-menu{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.settings-section{justify-content:flex-start;padding:12px;border-radius:9px;gap:11px;color:#c7cbc5;min-height:44px}
+.settings-section:hover{background:#ffffff06}
+.settings-section[aria-pressed=true],.preference-choices .btn[aria-pressed=true]{background:#b1ff360e;box-shadow:inset 0 0 0 1px #b1ff3644;color:var(--lime)}
+.settings-panel{max-width:66ch;overflow-wrap:anywhere}
+#dialogBody .settings-panel h3{font-size:18px}
+.settings-panel button{margin-top:14px;min-height:44px}
+.preference-choices{display:flex;gap:10px;flex-wrap:wrap}
+.settings-status{font-size:14px;margin-top:12px}
+.review{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+.review>div{min-width:0}
+@media(min-width:851px) and (max-width:1130px){
+  #privacy{font-size:0;width:34px;gap:0}
+  header nav{gap:18px}
+  .utilities .divider{margin-inline:4px}
+}
+@media(min-width:851px) and (max-width:960px){
+  nav button{font-size:14px;gap:6px}
+  .brand{font-size:18px}
+}
+@media(max-width:850px){
+  .settings-view{grid-template-columns:minmax(0,1fr);gap:19px}
+  .settings-menu{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .settings-section{font-size:14px;justify-content:center}
+  #verdictBox{padding:14px}
+  #verdictBox h2{font-size:20px}
+  .verdict-row{align-items:flex-start}
+  #verdictIcon .icon{width:21px;height:21px;margin-top:2px}
+  #downloads #easyExplanation summary{display:list-item;list-style-position:inside;min-height:42px;padding-block:10px}
+  #easyExplanation{margin-top:6px}
+  .coverage-note{margin-top:10px}
+}
+@media(max-width:540px){
+  .brand{font-size:19px}
+  .brand small{font-size:9px;margin-top:2px}
+  #privacy{font-size:0;width:36px;gap:0}
+  .utilities{gap:2px}
+  .settings-menu{grid-template-columns:repeat(2,1fr)}
+  .settings-section{padding:7px;gap:6px;font-size:14px}
+  .preference-choices{flex-direction:column;gap:0}
+  .preference-choices .btn{margin-top:8px}
+  #analysisPlace{font-size:11px;letter-spacing:.045em}
+  #shareReview,#technical{padding-top:15px}
+}
+@media(max-width:365px){
+  .brand{font-size:17px}
+  .brand img{width:1.65em}
+  .utilities{gap:0}
+  #downloadReport{padding:15px}
+  .inspect-box button.btn{white-space:normal}
+  #verdictBox h2{font-size:18px}
+  .settings-section .icon{display:none}
+}

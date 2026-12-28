@@ -1,0 +1,18 @@
+.domain-review,.domain-stage,.domain-review .domain-option{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.domain-review .domain-stage{border-top:1px solid var(--line);padding-top:16px}
+#dialogBody .domain-review h3,#dialogBody .domain-stage p{margin:0}
+.domain-review .domain-value{font-size:18px;color:var(--lime);letter-spacing:-.025em;user-select:all}
+.domain-review .domain-state{font-weight:610}
+.domain-review .domain-address{color:var(--fg);background:var(--bg);border-radius:8px;padding:12px;line-height:1.6;font-size:13px;user-select:all}
+.domain-review .btn,.domain-review .domain-consent{min-height:44px;white-space:normal}
+.domain-review .domain-option{padding:14px;text-align:left;gap:5px}
+.domain-review .domain-option strong{font-size:16px;font-weight:580}
+.domain-review .domain-option span{line-height:1.45;color:var(--muted);font-weight:410}
+.domain-review .domain-consent{display:flex;align-items:flex-start;gap:12px;cursor:pointer;line-height:1.5}
+.domain-review .domain-consent input{accent-color:var(--lime);width:19px;height:19px;flex:none;margin:2px 0 0}
+.domain-review .domain-status:empty{display:none}
+.domain-review [tabindex="-1"]{scroll-margin-block:18px}
+.domain-review summary{cursor:pointer;display:list-item;color:var(--lime);padding:11px 0;min-height:44px}
+.domain-review summary:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+#dialogBody .domain-review details p+p{margin-top:8px}
+.domain-review .btn:disabled{opacity:1;color:var(--muted);background:var(--panel);border-color:var(--line)}

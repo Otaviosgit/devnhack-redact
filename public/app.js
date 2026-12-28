@@ -7,6 +7,8 @@ import {sample,sampleText} from './ui/sample.js'
 import {review} from './ui/review.js'
 import {icon} from './ui/icons.js'
 import {downloadDesk} from './ui/downloads.js'
+import {inspectPhoto} from './core/photo.js'
+import {renderPhoto} from './ui/photo-review.js'
 
 const $=id=>document.getElementById(id)
 const all=selector=>document.querySelectorAll(selector)
@@ -34,7 +36,7 @@ function notify(message) {
   $('toast').textContent=message;$('toast').hidden=false
   timer=setTimeout(()=>{$('toast').hidden=true;$('toast').textContent=''},4500)
 }
-const downloads=downloadDesk({notify,modal,clearSession:()=>$('clear').click()})
+const downloads=downloadDesk({notify,modal,editPhoto,clearSession:()=>$('clear').click()})
 const dialog=$('modal')
 function modal(title,{wide=false}={}) {
   editor.endIntro()
@@ -42,7 +44,8 @@ function modal(title,{wide=false}={}) {
   body.replaceChildren();actions.replaceChildren()
   $('modalTitle').textContent=title
   dialog.classList.toggle('wide',wide)
-  dialog.showModal()
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
   return {body,actions}
 }
 function close(){dialog.close()}
@@ -81,9 +84,11 @@ function help(kind) {
     }
   }else if(kind==='privacy'){
     part('Processamento local','Edições, hashes e resultados ficam na memória da aba. O Redact não envia seu conteúdo pela internet. Limpar a sessão descarta as edições, o histórico, a análise e a lista de bloqueio.')
+    if(document.querySelector('meta[name="redact-static"]'))part('Privacidade na web','Ao abrir o site, o navegador baixa o editor e pode consultar versões novas. A hospedagem pode registrar seu IP. Offline estrito suspende as consultas de regras. Para evitar conexões desde a abertura, use o HTML portátil em modo offline estrito.')
     part('YARA-X no navegador','Ao escolher um arquivo, o Redact compara os bytes com regras locais em WebAssembly. Nenhum arquivo, trecho ou hash é enviado a serviços de reputação. A análise não executa o conteúdo e pode deixar riscos passar.')
     part('Central de proteção','Escolha Essencial para economizar memória, Avançada para ampliar a análise ou Profunda para aplicar todas as regras das fontes ativas. Em Fontes e regras, confira data, autoria e licença. Cada mudança vale para o próximo arquivo e só nesta sessão.')
     part('Atualizações da base',bundled?'O HTML local começa em modo offline estrito. Você pode importar uma base assinada ou autorizar uma consulta ao GitHub a cada 24 horas. O GitHub poderá ver seu IP e dados técnicos de conexão. Arquivos, nomes e hashes ficam no seu dispositivo.':'Com as atualizações automáticas ativas, o Redact consulta o canal do próprio servidor a cada 24 horas de uso online. Esse servidor pode ver seu IP e dados técnicos de conexão. Em Downloads, escolha Offline estrito para suspender as consultas.')
+    part('Central de fontes','A comparação de links acontece no aparelho. Nas edições compatíveis, autorizar a renovação permite buscar bases assinadas no canal de links. Os servidores podem ver seu IP. É possível escolher as fontes antes de autorizar.')
     part('Preferências e histórico','O navegador pode lembrar a política de atualização e guardar bases públicas verificadas, revisões e horários. Limpar a sessão descarta os trabalhos. Para remover a base salva e as preferências, limpe os dados desta origem no navegador.')
     part('ClamAV opcional',bundled||location.protocol==='https:'||document.querySelector('meta[name="redact-static"]')?'Esta edição não acessa o motor do computador. Para a varredura, use Abrir Redact.exe no Windows.':'Ao escolher Verificar com ClamAV, a aba passa os bytes ao auxiliar neste computador. Ele usa temporários e tenta removê-los ao terminar. Descartar solicita cancelamento. O processo local pode demorar a parar. Atualizar bases usa a internet e expõe dados técnicos ao distribuidor, sem enviar amostras.')
     part(offline?'Disponível offline':'Cache offline ainda indisponível',bundled?'O editor e as fontes acompanham esta versão local.':'O navegador pode guardar os arquivos da aplicação e as fontes para reabrir este endereço sem rede. O cache não inclui seus trabalhos.')
@@ -92,8 +97,10 @@ function help(kind) {
   }else if(mode==='downloads'){
     part('1. Escolha uma entrada','Selecione um arquivo já baixado ou cole um endereço HTTP ou HTTPS. Os exemplos são fictícios. O Redact não visita o site nem executa arquivos.')
     part('2. Confira os sinais','Para arquivos, o YARA-X aplica regras locais automaticamente. Testar YARA-X simula um perfil de gerenciamento de celular. Confira o tipo, os avisos e os limites. Compare o SHA-256 com o divulgado pelo fornecedor. Se tiver uma lista de bloqueio confiável, importe o TXT nesta aba.')
-    part('3. ClamAV opcional no Windows','No Windows x64, abra Abrir Redact.exe. Em Downloads, expanda ClamAV local para conferir a base. Escolha um arquivo e pressione Verificar com ClamAV. Mesmo sem detecções, confirme a origem por um canal conhecido.')
-    part('Descartar','Limpar análise remove o resultado. A lista continua disponível até ser descartada ou até você limpar a sessão.')
+    part('3. Confira uma foto','Em um JPEG, PNG ou WebP compatível, abra a ficha e escolha Proteger uma cópia. No editor, revise os pixels e use Verificar e exportar. Abra Conferir a cópia para comparar os campos antes de baixar.')
+    part('4. Confira um link','Cole um link HTTP ou HTTPS para comparar o servidor com listas de fraude deste aparelho. Também buscamos sinais de golpe do Pix e imitações de serviços. Um resultado sem alerta não garante segurança.')
+    part('5. Atualizações e privacidade','A Central de fontes mostra as datas, o prazo e a licença de cada base. Nas edições compatíveis, a renovação é opcional e aceita pacotes assinados mesmo sem internet. O endereço e o hash ficam no aparelho.')
+    part('Descartar','Limpar análise remove o resultado. A lista de hashes importada fica na sessão. As listas públicas de links podem permanecer no navegador.')
   }else if(kind==='inspectHelp'){
     part('Localize e confira','Selecione uma linha para localizar o trecho. Use + para proteger e o alvo para ajustar a área. Uma linha com ✓ já tem proteção. Excluir uma tarja exige confirmação.')
     part('OCR local','O leitor procura padrões em texto horizontal com bom contraste. Confira as bordas de cada tarja. Fotos, texto pequeno e fontes diferentes podem gerar erros ou omissões.')
@@ -315,6 +322,11 @@ function metadata(j){
   if(!j)return box.append(el('p','','Abra uma imagem para inspecionar os metadados.'))
   const {format,width,height,metadata,warnings}=j.source
   box.append(el('h3','','Dados da imagem'),el('p','mono',format+' · '+width+' × '+height+' px'))
+  if(j.source.photo){
+    const facts=renderPhoto(j.source.photo)
+    facts.open=true
+    box.append(facts)
+  }
   box.append(el('h3','','Campos opcionais'))
   if(!metadata.length)box.append(el('p','','Nenhum campo opcional reconhecido.'))
   for(const {label,detail} of metadata){
@@ -522,6 +534,29 @@ function choose(){
   $('input').click()
 }
 for(const id of ['open','choose','addBatch'])on(id,choose)
+async function photoDoc(file){
+  const source=await openImage(file)
+  try{source.photo=await inspectPhoto(file)}catch{}
+  if(!source.photo)source.warnings.push('Não foi possível conferir todos os metadados do original.')
+  return imageDoc(source)
+}
+async function editPhoto(file,stillCurrent){
+  if(busy||dialog.open||mode!=='downloads')return
+  const token=++loadToken
+  busy=true
+  $('editPhoto').disabled=true
+  try{
+    const doc=await photoDoc(file)
+    if(token!==loadToken||!stillCurrent()||dialog.open){dispose(doc);return}
+    insert(doc)
+    if(mode==='image')$('overlay').focus({preventScroll:true})
+  }catch{
+    if(token===loadToken&&stillCurrent())notify('O editor não conseguiu abrir esta imagem. Confira a estrutura, o tamanho e a origem.')
+  }finally{
+    busy=false
+    $('editPhoto').disabled=false
+  }
+}
 async function read(file){
   if(file.type.startsWith('text/')||allowedText.test(file.name)){
     if(file.size>4*textLimit)throw Error('Arquivo de texto muito grande.')
@@ -531,7 +566,7 @@ async function read(file){
     if(!text)throw Error('O arquivo de texto está vazio.')
     return textDoc(text)
   }
-  return imageDoc(await openImage(file))
+  return photoDoc(file)
 }
 function insert(j){
   const old=j.kind==='image'?imageJob:textJob
@@ -642,7 +677,7 @@ window.addEventListener('keydown',e=>{
     if(k==='z'||k==='y'){e.preventDefault();history(k==='y'||e.shiftKey)}
     return
   }
-  if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return
+  if(e.target.matches('textarea,input,summary'))return
   if(k==='?')help('keys')
   else if(mode==='image')editor.key(e)
 })

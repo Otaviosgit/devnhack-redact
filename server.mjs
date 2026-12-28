@@ -1,7 +1,7 @@
 // Servidor exclusivo de loopback. O diretório local do motor nunca é servido.
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
-import {assets} from './resources.mjs'
+import {assets,channelFiles,linkWorker,linkOrigins} from './resources.mjs'
 import {join, extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
@@ -16,7 +16,7 @@ const types = {
   '.json':'application/json','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json',
   '.wasm':'application/wasm','.png':'image/png','.gz':'application/gzip'
 }
-const feed='/assets/rules/feed.json'
+const channel=new Map(Object.entries(channelFiles).map(([name,path])=>['/'+name,join(root,'..',path)]))
 const resources=[...assets,'sw.js'].map(f=>'/'+f)
 function worker() {
   const files = resources.filter(name=>name!='/sw.js'&&name!='/index.html').concat('/')
@@ -25,7 +25,9 @@ function worker() {
     const file=join(root,name=='/'?'index.html':name)
     hash.update(name).update(readFileSync(file))
   }
-  return 'const VERSION='+JSON.stringify(hash.digest('hex').slice(0,20))+', FILES='+JSON.stringify(files)+';\n'+readFileSync(join(root,'sw.js'),'utf8')
+  const helper=linkWorker()
+  hash.update(helper)
+  return 'const VERSION='+JSON.stringify(hash.digest('hex').slice(0,20))+', FILES='+JSON.stringify(files)+';\n'+helper+readFileSync(join(root,'sw.js'),'utf8')
 }
 const antivirus=createAntivirusAPI({origin:'http://127.0.0.1:'+port,status,scan,update})
 const server=createServer((req,res)=>{
@@ -45,8 +47,9 @@ const server=createServer((req,res)=>{
       res.setHeader('Content-Type',types['.html'])
       res.end('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><title>Teste local</title>');return
     }
-    if(url!==feed&&!resources.includes(url)) throw Error()
-    const data=url==='/sw.js'?worker():readFileSync(join(root,url))
+    if(!channel.has(url)&&!resources.includes(url)) throw Error()
+    if(url==='/sw.js')res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self' "+linkOrigins)
+    const data=url==='/sw.js'?worker():readFileSync(channel.get(url)??join(root,url))
     res.setHeader('Content-Type',types[extname(url)])
     res.end(data)
   } catch { res.writeHead(404).end() }

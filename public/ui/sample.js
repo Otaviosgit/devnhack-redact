@@ -2,8 +2,9 @@
 import {icon} from './icons.js'
 import {openImage} from '../core/image.js'
 import {block,writePNG} from '../core/png.js'
+import {inspectPhoto} from '../core/photo.js'
 
-function landscape(ctx) {
+function landscape(ctx,top=62) {
   const w=1080,h=267, field=ctx.createImageData(w,h)
   let seed=284
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -46,7 +47,45 @@ function landscape(ctx) {
       pixel(x,y,val-.02*val,val+.006*val,val-.016*val)
     }
   })
-  ctx.putImageData(field,0,62)
+  ctx.putImageData(field,0,top)
+}
+
+// Paisagem sintética com um EXIF real, inteiramente gerado aqui. A origem
+// das coordenadas (0°, 0°) não usa geolocalização ou dados do dispositivo.
+export async function photoSample(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1080
+  canvas.height=267
+  const ctx=canvas.getContext('2d',{alpha:false})
+  landscape(ctx,0)
+  ctx.fillStyle='#fff'
+  ctx.font='500 22px Plex'
+  ctx.fillText('FOTO FICTÍCIA  /  01',28,238)
+  const png=await writePNG(canvas)
+  canvas.width=canvas.height=0
+  const tiff=new Uint8Array(128)
+  const view=new DataView(tiff.buffer)
+  const short=(index,value)=>view.setUint16(index,value,true)
+  const long=(index,value)=>view.setUint32(index,value,true)
+  function tag(index,id,type,count,value){
+    short(index,id)
+    short(index+2,type)
+    long(index+4,count)
+    long(index+8,value)
+  }
+  short(0,0x4949)
+  short(2,42)
+  long(4,8)
+  short(8,1)
+  tag(10,0x8825,4,1,26)
+  short(26,4)
+  tag(28,1,2,2,78)
+  tag(40,2,5,3,80)
+  tag(52,3,2,2,69)
+  tag(64,4,5,3,104)
+  for(let pos=84;pos<128;pos+=8)long(pos,1)
+  const author=block('tEXt',new TextEncoder().encode('Author\0Pessoa fictícia'))
+  return new File([png.slice(0,33),block('eXIf',tiff),author,png.slice(33)],'paisagem.png',{type:'image/png'})
 }
 function avatar(c) {
   c.save()
@@ -102,10 +141,10 @@ export async function sample(){
   const png=await writePNG(canvas)
   const author=block('tEXt',new TextEncoder().encode('Author\0Ana Silva'))
   const date=block('tIME',Uint8Array.of(7,234,5,20,10,25,41))
-  const input=new Blob([png.slice(0,33),author,date,png.slice(33)],{type:'image/png'})
+  const input=new File([png.slice(0,33),author,date,png.slice(33)],'exemplo.png',{type:'image/png'})
   const opened=await openImage(input)
   canvas.width=canvas.height=0
-  return {...opened,findings}
+  return {...opened,findings,photo:await inspectPhoto(input)}
 }
 export const sampleText=[
   '# Registro fictício de acesso',

@@ -1,6 +1,8 @@
 import { exportImage } from '../core/image.js'
 import { detectText, sanitizeText, verifyText } from '../core/text.js'
 import { icon } from './icons.js'
+import { inspectPhoto } from '../core/photo.js'
+import { renderPhoto } from './photo-review.js'
 
 function element(tag, classes = '', text) {
   const node = document.createElement(tag)
@@ -39,8 +41,18 @@ async function imageOutput(job) {
   if (!job.scanned) warnings.push('Sem leitura de texto por OCR. Confira as palavras visíveis.')
   alertCounts(job, warnings)
   const output = await exportImage(source.canvas, { crop, masks, notes })
+  let copy
+  if (source.photo) {
+    // O verificador de pixels e chunks já releu este Blob. Uma segunda leitura
+    // independente da ficha do original identifica os campos no arquivo final.
+    try { copy = await inspectPhoto(new File([output.blob], 'protegida.png', { type: 'image/png' })) } catch {}
+    if (!copy || copy.partial) warnings.push('Comparação de metadados incompleta. Revise os limites da leitura.')
+    if (source.photo.groups.some(group => ['XMP','APP1','Outros blocos'].includes(group))) {
+      warnings.push('A nova imagem pode perder informações de procedência incorporadas ao original.')
+    }
+  }
   return {
-    ...output, extension: 'png', warnings,
+    ...output, extension: 'png', warnings, copyFacts: copy,
     guidance: 'Confira rostos, nomes, anotações e o contexto. O OCR pode falhar. A verificação não detecta esteganografia nem garante anonimato.'
   }
 }
@@ -183,6 +195,7 @@ export async function review(job, { modal, close, notify, save, addToBatch }) {
       summary.append(element('h3', '', 'Alertas'))
       for (const message of warnings) summary.append(line(message, true))
     }
+    if (result.copyFacts) summary.append(renderPhoto(job.source.photo, result.copyFacts, !!addToBatch))
     summary.append(element('h3', '', 'Sua revisão'), element('p', 'sub', guidance))
     const label = element('label', 'check')
     const accept = element('input')

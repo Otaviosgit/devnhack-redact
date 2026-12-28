@@ -37,7 +37,10 @@ const signatures = [
 ]
 const chars = (bytes,start,count)=>String.fromCharCode(...bytes.subarray(start,start+count))
 const hex = bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')
-const finding = (level,title,detail)=>({level,title,detail})
+// A cobertura descreve quais verificações puderam ser feitas, separada do
+// risco. Uma ressalva geral sobre o método não é uma falha nesta leitura.
+const finding = (level,title,detail,partial=level==='limit')=>
+  partial?{level,title,detail,partial:true}:{level,title,detail}
 const hexHeader = data=>hex(data.subarray(0,24))
 
 function identify(bytes) {
@@ -102,14 +105,20 @@ function inspectMarkers(bytes,kind,ext,findings,checks) {
   if(bytes.length>limit)add('limit','Busca parcial de marcadores','Somente os primeiros '+limit/(1024*1024)+' MiB foram pesquisados. O SHA-256 cobre o arquivo inteiro quando disponível.')
   if(kind==='pdf'){
     checks.push('Marcadores de ações e anexos do PDF')
-    if(!chars(bytes,0,8).startsWith('%PDF-')||!chars(bytes,Math.max(0,bytes.length-1024),1024).includes('%%EOF'))
+    const tail=chars(bytes,Math.max(0,bytes.length-1024),1024)
+    const end=/%%EOF[ \t\r\n\f]*$/.test(tail)
+    if(!chars(bytes,0,8).startsWith('%PDF-')||!end){
       add('warning','Limites incomuns do PDF','A abertura ou o final não seguem o padrão esperado. O documento pode estar incompleto.')
+      add('limit','Estrutura do PDF não confirmada',end
+        ?'O cabeçalho não está no início esperado. Só pesquisamos marcadores no conteúdo disponível.'
+        :'Falta o marcador de fim no local esperado. A leitura não confirma que o documento chegou inteiro.')
+    }
     if(/\/(?:JavaScript|JS|Launch)\b/.test(raw))add('danger','Possível código ou ação externa','Há um marcador de JavaScript ou de abertura de aplicativo. Não aceite solicitações de execução.')
     if(/\/(?:OpenAction|AA)\b/.test(raw))add('warning','Ação automática no PDF','Pode ser apenas uma opção de visualização. A ação não foi interpretada.')
     if(/\/(?:EmbeddedFiles?|Filespec|RichMedia)\b/.test(raw))add('warning','Possível anexo ou mídia','Não abra arquivos incorporados sem confirmar a procedência.')
     if(/\/(?:URI|GoToR|SubmitForm)\b/.test(raw))add('warning','Referência ou formulário externo','Confira o destino por um canal conhecido antes de interagir.')
     if(/\/Encrypt\b/.test(raw))add('limit','Indício de PDF protegido','Partes criptografadas não podem ser avaliadas por esta leitura.')
-    add('limit','Leitura literal do PDF','Objetos comprimidos, codificados e anexos podem ocultar outros sinais. Texto comum também pode acionar alertas.')
+    add('limit','Leitura literal do PDF','Objetos comprimidos, codificados e anexos podem ocultar outros sinais. Texto comum também pode acionar alertas.',false)
   }else if(kind==='rtf'){
     checks.push('Marcadores de objetos do RTF')
     if(/\\(?:object|objdata|objautlink|objupdate)\b/i.test(raw))add('warning','Indício de objeto incorporado','O RTF pode conter outro arquivo ou carregar conteúdo externo.')
@@ -136,7 +145,7 @@ function inspectBytes(bytes,name) {
     kind=zip.kind
     findings.push(...zip.findings)
     checks.push((zip.complete?'Diretório ZIP':'Diretório ZIP · leitura parcial')+(zip.count===null?'':' · '+zip.count+' entradas declaradas'))
-    add('limit','Conteúdo interno não extraído','A leitura considera os registros do ZIP. Não inspeciona os bytes de cada item, os anexos ou o código de macros.')
+    add('limit','Conteúdo interno não extraído','A inspeção do ZIP se limita ao índice e aos cabeçalhos. Os itens, anexos e macros não foram abertos nem analisados separadamente.')
   }
   const ext=inspectName(name,kind,findings)
   if(kind==='zip'&&office.includes(ext.slice(1)))add('limit','Estrutura Office não confirmada','Não foi possível reconhecer a estrutura esperada para esse documento Office.')
@@ -144,8 +153,10 @@ function inspectBytes(bytes,name) {
     const concealed=ext==='Outra'||documents.has(ext.slice(1))
     add(concealed?'danger':'warning',kind==='lnk'||kind==='url'?'Atalho identificado':'Indício de conteúdo executável',
       'Pode iniciar instruções ou abrir outro destino. Confirme o fornecedor e verifique o arquivo com um antivírus atualizado.')
-  }else if(kind==='mz')add('warning','Possível programa ou arquivo incompleto','Há um prefixo MZ, sem confirmação suficiente de um executável PE.')
-  else if(kind==='unknown')add('limit','Tipo não identificado','Os primeiros bytes não correspondem aos formatos reconhecidos. Não foi possível avaliar o conteúdo.')
+  }else if(kind==='mz'){
+    add('warning','Possível programa ou arquivo incompleto','Há um prefixo MZ, sem confirmação suficiente de um executável PE.')
+    add('limit','Formato do programa não confirmado','A leitura do cabeçalho não permitiu identificar a estrutura interna.')
+  }else if(kind==='unknown')add('limit','Tipo não identificado','Os primeiros bytes não correspondem aos formatos reconhecidos. Não foi possível avaliar o conteúdo.')
   else if(kind==='ole')add('limit','Contêiner de documento ou instalador','Macros, objetos e fluxos internos não foram lidos. Não habilite conteúdo ativo.')
   else if(['7z','gz','rar','iso'].includes(kind))add('limit','Pacote não examinado por dentro','O conteúdo compactado ou da imagem de disco não foi lido.')
   else if(['png','jpg','webp','bmp','gif'].includes(kind)){
@@ -153,7 +164,10 @@ function inspectBytes(bytes,name) {
     const ok=kind==='png'?hex(bytes.subarray(-12))==='0000000049454e44ae426082':
       kind==='jpg'?hex(bytes.subarray(-2))==='ffd9':kind==='gif'?bytes.at(-1)===59:
       bytes.length>=12&&new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(kind==='bmp'?2:4,true)+(kind==='webp'?8:0)===bytes.length
-    if(!ok)add('warning','Final ou tamanho inesperado','A imagem pode estar truncada ou conter dados extras. Os pixels não foram decodificados.')
+    if(!ok){
+      add('warning','Final ou tamanho inesperado','A imagem pode estar truncada ou conter dados extras.')
+      add('limit','Estrutura da imagem não confirmada','A leitura externa não confirma os limites da imagem. Os pixels não foram decodificados.')
+    }
   }else if(['pdf','html','svg','rtf','text'].includes(kind))inspectMarkers(bytes,kind,ext,findings,checks)
   const type=office.includes(kind)?'Office · '+kind.toUpperCase():types[kind]||'Contêiner ZIP'
   return {type,ext,findings,checks}
@@ -180,16 +194,21 @@ export async function inspectDownload(file,{signal,scanRules,limit=fileLimit,des
   const max=desktop?1024*unit:limit
   if(file.size>max)throw Error('Limite de '+(desktop?'1 GiB':limit/unit+' MiB')+' por arquivo. Use o antivírus do dispositivo para arquivos maiores.')
   signal?.throwIfAborted()
-  if(file.size>limit){
-    const hash=await hashFile(file,{signal,onProgress:fraction=>progress('hash',fraction)})
-    const findings=[finding('limit','Acima do limite do navegador','Só o nome e a integridade foram verificados. Escolha o ClamAV para a varredura local.')]
-    const ext=inspectName(String(file.name||''),'unknown',findings)
-    return {type:'Formato não examinado',hash,size:file.size,ext,findings,checks:['Nome e extensão','SHA-256 de todos os bytes'],yara:{state:'large',findings:[]}}
-  }
-  progress('read')
   let bytes
   try{
-    bytes=new Uint8Array(await file.arrayBuffer())
+    if(file.size>limit){
+      const hash=await hashFile(file,{signal,onProgress:fraction=>progress('hash',fraction)})
+      const findings=[finding('limit','Acima do limite do navegador','O arquivo excede '+limit/unit+' MiB. Só analisamos o nome e calculamos o SHA-256. O formato e as regras YARA-X ficaram de fora.')]
+      const ext=inspectName(String(file.name||''),'unknown',findings)
+      return {type:'Formato não examinado',hash,size:file.size,ext,findings,partial:true,checks:['Nome e extensão','SHA-256 de todos os bytes'],yara:{state:'large',findings:[]}}
+    }
+    progress('read')
+    try{
+      bytes=new Uint8Array(await file.arrayBuffer())
+    }catch{
+      signal?.throwIfAborted()
+      throw Error('Leitura interrompida. Não foi possível obter os bytes do arquivo.')
+    }
     signal?.throwIfAborted()
     if(bytes.length!==file.size)throw Error('Leitura incompleta.')
     const report=inspectBytes(bytes,String(file.name||''))
@@ -203,9 +222,23 @@ export async function inspectDownload(file,{signal,scanRules,limit=fileLimit,des
       report.findings.push(finding('limit','SHA-256 indisponível','Não foi possível comparar a integridade ou consultar sua lista local.'))
     }
     signal?.throwIfAborted()
-    const yara=scanRules?await scanRules(bytes,{signal}):null
-    signal?.throwIfAborted()
-    return {...report,hash,size:file.size,...(yara&&{yara})}
+    let yara
+    if(scanRules){
+      // Preserve os indícios e o hash quando apenas o motor de regras falhar.
+      // Mensagens internas podem conter dados do arquivo.
+      try{yara=await scanRules(bytes,{signal})}catch{}
+      signal?.throwIfAborted()
+      if(yara?.state!=='complete'||!Number.isSafeInteger(yara.count)||yara.count<1||!Array.isArray(yara.findings)){
+        const state=['timeout','unsupported'].includes(yara?.state)?yara.state:'failed'
+        const reason=state==='timeout'?'A verificação por regras atingiu o limite de tempo.':
+          state==='unsupported'?'Este navegador não oferece os recursos necessários para aplicar as regras.':
+          'Não foi possível concluir a verificação por regras neste dispositivo.'
+        yara={state,findings:[]}
+        report.findings.push(finding('limit','YARA-X sem conclusão',reason))
+      }
+    }
+    const partial=report.findings.some(f=>f.partial===true)
+    return {...report,hash,size:file.size,partial,...(yara&&{yara})}
   }finally{
     if(bytes?.byteLength)bytes.fill(0)
     void /^$/.test('')

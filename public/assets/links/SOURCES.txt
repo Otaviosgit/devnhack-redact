@@ -1,0 +1,30 @@
+Redact & Check · bases de links
+
+PhishDestroy · Primary Live e Primary Content
+https://phishdestroy.io/pt-br/dataset
+O fornecedor identifica os dados como CC0 1.0 e o repositório como MIT.
+A licença MIT do repositório acompanha a distribuição em LICENSE.txt.
+
+Phishunt · endereços suspeitos nas últimas 24 horas
+https://github.com/0xDanielLopez/phishunt-feed
+https://phishunt.io/tos/
+Dados disponibilizados sob CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+O Redact usa apenas o nome exato do servidor de cada URL e guarda uma
+impressão local. Uma coincidência indica suspeita. Pode haver falso positivo.
+
+Banco Central do Brasil · Relação de Instituições em Funcionamento no País
+Recurso Domínios de internet verificados. Identificador 8e8c1c4d-1061-4b96-91a3-3abee38f332a.
+https://dadosabertos.bcb.gov.br/dataset/relacao-de-instituicoes-em-funcionamento-no-pais/resource/8e8c1c4d-1061-4b96-91a3-3abee38f332a
+
+A base original e a base derivada independente de domínios bancários
+são disponibilizadas sob Open Data Commons Open Database License 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+A fonte não endossa o produto. A presença de um nome não garante a segurança da página.
+Método gratuito para obter integralmente a base derivada desta cópia em formato
+legível por máquina no Redact: Downloads → Link → Central de fontes → Domínios
+bancários → Salvar base em JSON. Também em Configurações → Fontes.
+A transformação seleciona DOMINIO e TIPO_DE_DOMINIO do recurso, exclui registros
+sem domínio verificado, normaliza o nome em minúsculas e retira o ponto final,
+conserva domínios públicos .br, elimina repetições e ordena os nomes.
+A base bancária permanece separada das bases de alertas e do software.

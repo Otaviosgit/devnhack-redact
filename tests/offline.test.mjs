@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32} from 'node:zlib'
 import {launch,url} from './browser.mjs'
+import {channelPaths,firstCheck} from './channel-state.mjs'
 
 const resources=['/','/app.js','/style.css','/protection.css','/marca.svg','/fonts.css',
   '/core/batch.js','/core/image.js','/core/image-input.js','/core/ocr.js','/core/png.js','/core/text.js',
@@ -9,9 +10,12 @@ const resources=['/','/app.js','/style.css','/protection.css','/marca.svg','/fon
   '/core/yara.js','/core/yara-rules.js','/assets/yara-x/engine.js','/assets/yara-x/LICENSE.txt',
   '/core/large.js','/assets/sha256/noble.js','/assets/sha256/LICENSE.txt','/core/catalog.js','/core/updates.js','/core/channel.js','/assets/rules/initial.js','/assets/rules/LICENSE.txt','/ui/protection.js',
   '/ui/board.js','/ui/icons.js','/ui/review.js','/ui/sample.js',
+  '/check.css','/photo.css','/domain.css','/core/assessment.js','/ui/settings.js','/core/photo.js','/ui/photo-review.js',
+  '/core/domains.js','/ui/domain-review.js','/assets/psl/list.js','/assets/psl/LICENSE.txt',
+  '/core/link-br.js','/core/link-feeds.js','/core/link-transport.js','/core/link-store.js','/core/link-archive.js','/core/link-channel.js','/core/link-trust.js','/core/link-updates.js','/ui/link-safety.js','/assets/links/seed.js','/assets/links/LICENSE.txt','/assets/links/SOURCES.txt','/link-safety.css',
   '/assets/fonts/archivo.woff2','/assets/fonts/plex.woff2','/assets/fonts/archivo-OFL.txt',
   '/assets/fonts/ibmplexmono-OFL.txt','/assets/lucide-LICENSE.txt'].sort()
-const feed=new URL('assets/rules/feed.json',url).href
+const endpoints=channelPaths.map(name=>new URL(name,url).href)
 const technical='redact-rules-v1:'+encodeURIComponent(new URL(url).pathname)
 async function profile(t){
   const browser=await launch()
@@ -20,13 +24,13 @@ async function profile(t){
   t.after(async()=>{
     await browser.close()
     assert.deepEqual(unexpected,[])
-    assert.deepEqual(await Promise.all(checks),[true],'Esperada uma consulta pública sem dados ou credenciais')
+    assert.deepEqual(await Promise.all(checks),endpoints,'Consulta inesperada ou com dados extras')
   })
   context.on('request',r=>{
     const target=new URL(r.url())
-    if(target.href===feed){
+    if(endpoints.includes(target.href)){
       checks.push(r.allHeaders().then(headers=>r.method()==='GET'&&r.postDataBuffer()===null&&
-        !!r.serviceWorker()&&!headers.cookie&&!headers.authorization&&!headers.referer,()=>false))
+        !!r.serviceWorker()&&!headers.cookie&&!headers.authorization&&!headers.referer&&target.href,()=>false))
       return
     }
     // O PNG e o script fixo do worker YARA-X vêm de Blobs da própria origem.
@@ -39,25 +43,16 @@ async function profile(t){
   await p.goto(url)
   await p.waitForSelector('#sheet')
   await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
-  await p.waitForFunction(async({technical,feed})=>{
-    if(!await caches.has(technical))return false
-    return !!await (await caches.open(technical)).match(feed)
-  },{technical,feed})
+  await firstCheck(p,url)
   return p
 }
 test('Cache de recursos e estado público das regras, reabertura e inspeção offline',async t=>{
   const p=await profile(t)
   // Compare todos os bytes, inclusive binários, sem transcrever o pacote de
   // regras ou conteúdo imprevisto no relatório de falhas.
-  const fingerprint=()=>p.evaluate(async({technical,feed})=>{
+  const fingerprint=async()=>p.evaluate(async({technical,checked})=>{
     const keys=await caches.keys()
     if(keys.length!==2||!keys.includes(technical))throw Error('Conjunto de caches inesperado')
-    const cache=await caches.open(technical)
-    const requests=await cache.keys()
-    if(requests.length!==1||requests[0].url!==feed||requests[0].method!=='GET')throw Error('Chave técnica inesperada')
-    const state=await (await cache.match(feed)).json()
-    if(Object.keys(state).sort().join(',')!=='checked,pack,previous'||state.pack!==null||state.previous!==null||
-      !Number.isSafeInteger(state.checked)||state.checked<=0||state.checked>Date.now())throw Error('Estado técnico inicial inesperado')
     const key=keys.find(key=>key!==technical)
     const app=await caches.open(key)
     const contents=[]
@@ -68,8 +63,8 @@ test('Cache de recursos e estado público das regras, reabertura e inspeção of
       const hash=await crypto.subtle.digest('SHA-256',bytes)
       contents.push([target.pathname,Array.from(new Uint8Array(hash))])
     }
-    return {key,contents,checked:state.checked}
-  },{technical,feed})
+    return {key,contents,checked}
+  },{technical,checked:await firstCheck(p,url)})
   const cached=await fingerprint()
   assert.deepEqual(cached.contents.map(a=>a[0]).sort(),resources)
   await p.context().setOffline(true)

@@ -4,34 +4,44 @@ const base=new URL(self.registration.scope)
 
 // A página permanece com connect-src 'none' na edição web. Só o worker de
 // cache pode ler o canal público fixo, independente do arquivo selecionado.
-const feed=new URL('assets/rules/feed.json',base)
-async function readFeed(){
+const resources=new Map([
+  ['redact:rules:manifest:v1',['assets/rules/feed.json',4096]],
+  ['redact:rules:pack:v1',['assets/rules/regras.json',7*1024*1024]]
+])
+async function readFeed([name,max],port){
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),15000)
+  port.onmessage=e=>{if(e.data==='cancel')controller.abort()}
   try{
-    const response=await fetch(feed,{method:'GET',cache:'no-store',mode:'same-origin',
+    const response=await fetch(new URL(name,base),{method:'GET',cache:'no-store',mode:'same-origin',
       redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
-    const max=7*1024*1024
-    if(!response.ok||Number(response.headers.get('Content-Length'))>max)throw Error()
+    if(response.status!==200||response.redirected||!response.body||
+      Number(response.headers.get('Content-Length'))>max)throw Error()
     const reader=response.body.getReader(),chunks=[]
     let size=0
     for(;;){
       const {value,done}=await reader.read()
       if(done)break
-      if((size+=value.byteLength)>max){await reader.cancel();throw Error()}
+      if((size+=value.byteLength)>max)throw Error()
       chunks.push(value)
     }
     return JSON.parse(await new Blob(chunks).text())
-  }finally{clearTimeout(timer)}
+  }finally{
+    controller.abort()
+    clearTimeout(timer)
+  }
 }
-let pendingFeed
 self.addEventListener('message',event=>{
-  const port=event.ports[0]
-  if(!port||event.data!=='redact:rules:v1'||!event.source?.url)return
+  const port=event.ports[0],resource=resources.get(event.data)
+  const list=typeof event.data==='string'&&Object.hasOwn(LINK_URLS,event.data)?LINK_URLS[event.data]:null
+  if(!port||(!resource&&!list)||!event.source?.url)return
   const client=new URL(event.source.url)
   if(client.origin!==base.origin||![base.pathname,base.pathname+'index.html'].includes(client.pathname))return
-  pendingFeed??=readFeed().finally(()=>{pendingFeed=null})
-  event.waitUntil(pendingFeed.then(packet=>port.postMessage(packet),()=>port.postMessage(null)))
+  const controller=new AbortController()
+  if(list)port.onmessage=e=>{if(e.data==='cancel')controller.abort()}
+  const task=list?readLinkList(list[0],controller.signal,list[1],list[2]):readFeed(resource,port)
+  event.waitUntil(task.then(packet=>port.postMessage(packet),()=>port.postMessage(null))
+    .finally(()=>port.close()))
 })
 const prefix='devnhack-redact-v2:'+encodeURIComponent(base.pathname)+':'
 const cacheName=prefix+VERSION
@@ -42,7 +52,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   // addAll só grava o conjunto completo. Recuse destinos redirecionados
   // e não inclua cookies ou credenciais nos recursos do cache.
   await cache.addAll(Array.from(allowed,url=>new Request(url,{
-    cache:'reload',credentials:'omit',mode:'same-origin',redirect:'error'
+    cache:'reload',credentials:'omit',mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer'
   })))
   await self.skipWaiting()
 })()))

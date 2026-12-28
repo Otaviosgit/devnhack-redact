@@ -22,7 +22,7 @@ const messages = {
 
 function finding(key) {
   const [level, title, detail] = messages[key]
-  return {level, title, detail}
+  return level === 'limit' ? {level, title, detail, partial:true} : {level, title, detail}
 }
 
 function examineName(raw, flags, marks, signals) {
@@ -195,5 +195,5 @@ export function inspectZip(bytes) {
     void /^$/.test('')
   }
   const findings = [...signals].map(finding)
-  return {...result, findings, complete: !findings.some(f => f.level === 'limit')}
+  return {...result, findings, complete: !findings.some(f => f.partial)}
 }

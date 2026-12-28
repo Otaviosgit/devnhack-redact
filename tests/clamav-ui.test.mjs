@@ -109,6 +109,8 @@ test('ClamAV no navegador · seleção local, envio por teclado e alertas de nom
   assert.deepEqual(api.scans, [sample.buffer])
   assert.equal(await page.innerText('#verdict'), 'Não abra agora')
   assert.match(await page.innerText('#alerts'), /Extensão dupla/)
+  await page.click('#technical > summary')
+  assert.match(await page.innerText('#omitted'), /Alcance do antivírus/)
   assert.doesNotMatch(await page.innerText('#omitted'), /Sem varredura antivírus/)
   await page.locator('#forgetResult').click()
   assert.doesNotMatch(await page.textContent('#clamResult'), /Nenhuma ameaça detectada/i)
@@ -130,6 +132,10 @@ test('ClamAV no navegador · um alerta simulado altera o veredito no celular', a
   await page.locator('#byLink').tap()
   assert.ok(await page.locator('#runClam').isHidden())
   assert.doesNotMatch(await page.textContent('#clamResult'), /Ameaça detectada/i)
+  await page.fill('#candidateLink','https://destino.example.test/documento')
+  await page.tap('#checkLink')
+  assert.equal(await page.innerText('#verdict'),'Confirme o endereço antes de entrar')
+  assert.doesNotMatch(await page.innerText('#downloadReport'),/ClamAV|YARA-X|antivírus/i)
 })
 
 test('ClamAV no navegador · alteração, hash divergente, resíduos e indisponibilidade ficam inconclusivos', async t => {
@@ -242,5 +248,6 @@ test('ClamAV no navegador · cancelar descarta a resposta e permite nova tentati
   await page.locator('#runClam').click()
   await result(page, /Nenhuma ameaça detectada/i)
   assert.deepEqual(api.scans, [sample.buffer, sample.buffer])
-  assert.equal(await page.innerText('#verdict'), 'Sem alertas nesta análise')
+  const old=(await page.innerText('#scopeLimit')).includes('mais de 30 dias')
+  assert.equal(await page.innerText('#verdict'),old?'Resultado inconclusivo':'Sem alertas nesta análise')
 })

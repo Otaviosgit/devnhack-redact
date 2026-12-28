@@ -9,7 +9,7 @@ test('a distribuição corresponde às fontes e contém as licenças do projeto 
   const root=new URL('../',import.meta.url)
   execFileSync(process.execPath,['portable.mjs','--check'],{cwd:fileURLToPath(root)})
   const page=await readFile(new URL('Redact.html',root),'utf8')
-  for(const file of ['LICENSE','public/assets/yara-x/LICENSE.txt','public/assets/sha256/LICENSE.txt','public/assets/rules/LICENSE.txt','public/assets/lucide-LICENSE.txt','public/assets/fonts/archivo-OFL.txt','public/assets/fonts/ibmplexmono-OFL.txt']){
+  for(const file of ['LICENSE','public/assets/links/LICENSE.txt','public/assets/links/SOURCES.txt','public/assets/psl/LICENSE.txt','public/assets/yara-x/LICENSE.txt','public/assets/sha256/LICENSE.txt','public/assets/rules/LICENSE.txt','public/assets/lucide-LICENSE.txt','public/assets/fonts/archivo-OFL.txt','public/assets/fonts/ibmplexmono-OFL.txt']){
     const text=(await readFile(new URL(file,root),'utf8')).replace(/\r\n/g,'\n')
     assert.ok(page.replaceAll('&#32;',' ').includes(text.replaceAll('&','&amp;').replaceAll('<','&lt;')),file)
   }

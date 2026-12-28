@@ -1,0 +1,70 @@
+# Proteção de links no Redact & Check
+
+Edição 0.9.0. As bases são comparadas no dispositivo. Para baixar novas edições diretamente pelo navegador, use o [HTML atualizável](../Redact-Atualizavel.html). Para transferir as bases sem internet, use **Pacotes assinados**. O [guia do canal](CANAL-LINKS.md) explica a automação, os limites e o ensaio isolado.
+
+## Como testar
+
+1. Abra **Downloads → Link** no HTML ou na [prévia local em subpasta](http://127.0.0.1:4196/devnhack-redact/#downloads). Em outra sessão, inicie a prévia com `node links/previa.mjs` no diretório do projeto. O servidor só escuta em loopback. Para usar o canal de distribuição localmente, também funcionam `node server.mjs` e `node static.mjs --preview`.
+2. Use **Testar golpe do Pix** ou **Multa falsa** e abra **Explicar em linguagem simples**. Ambos usam endereços fictícios. No primeiro, há uma promessa de Pix junto com um pedido de pagamento. No segundo, a ameaça de suspensão da CNH envolve confirmação de dados. Nenhum site é aberto.
+3. Escolha **Outro link**. Cole um endereço HTTP ou HTTPS completo. Nos navegadores que identificam o gesto de colar, a análise começa imediatamente. Também funciona com Enter e **Verificar link**. Não há leitura em segundo plano da área de transferência. Confira o nome destacado e os detalhes da comparação com as três listas de alertas e a referência bancária. Não é preciso consultar um portal.
+4. Na **Central de fontes**, expanda um nome para consultar a coleta, licença e finalidade. Use **Usar esta fonte** para excluí-la ou incluí-la na análise e nos downloads. Em **Atualizações e privacidade**, confira os destinatários e use **Ativar atualizações de links** para consultar o catálogo assinado e autorizar as próximas consultas. O mesmo controle fica em **Configurações → Fontes**. A autorização é separada da política de regras. Consentimentos anteriores a 0.9.0 não habilitam os novos downloads. Reativar uma fonte desativada exige autorizar novamente a seleção antes de voltar a baixar dados. As escolhas ficam limitadas à instalação. Uma análise já aberta é recalculada localmente quando a cobertura muda.
+5. Para parar, use **Pausar atualizações**. Para bloquear as consultas das listas e das regras juntas, use **Configurações → Regras → Offline estrito**. Ao permitir automáticas novamente, a autorização anterior das listas volta a valer. Desative-a separadamente se desejar manter apenas a consulta de regras. **Limpar análise** apaga o caso. As listas públicas e a preferência podem permanecer no navegador.
+
+6. Abra **Pacotes assinados** na Central de fontes para importar e exportar os índices selecionados. O mesmo botão funciona no HTML isolado gerado para o ensaio. Uma edição expirada fica de fora e uma assinatura inválida bloqueia o pacote. Confira [como repetir o teste](CANAL-LINKS.md).
+
+### Qual cópia abrir
+
+As duas distribuições da versão 0.9.0 usam a mesma chave pública. A prévia gerada por `node links/previa.mjs` e o **Redact-Offline.html** daquele ensaio compartilham uma chave descartável exclusiva. Pacotes de ensaio não são aceitos na distribuição.
+
+- [Redact.html](../Redact.html) incorpora os índices desta coleta. A proteção por sinais continua disponível quando eles vencem. A política de rede desse HTML só permite as rotas originais das regras YARA-X, desativadas inicialmente. Para trocar os índices de links desta variante, use a importação local de um pacote assinado compatível ou obtenha um HTML renovado.
+- A cópia opcional **Redact-Atualizavel.html** é gerada na raiz do projeto com `node portable.mjs --links`. Abre em offline estrito no primeiro uso. Para autorizar as listas, primeiro permita **Automáticas** em **Configurações → Regras**. Isso também permite consultar o canal assinado de arquivos no GitHub. Depois ative as listas em **Fontes**. Navegadores com restrições a arquivos locais podem impedir a atualização ou descartar o armazenamento.
+- Na prévia HTTP local, a página mantém a política `connect-src 'none'`. A camada de cache do navegador permite pedir o catálogo e cada índice por identificador fixo. É necessário suporte a service worker e uma aba controlada por ele. A edição de extensão não habilita essa atualização. O servidor local não recebe endereços para analisar.
+- Só há renovação com o aplicativo aberto, aba visível, navegador online, canal disponível e sem varredura de arquivo. O aplicativo verifica os prazos na abertura, ao recuperar visibilidade ou conexão e em intervalos de 15 minutos. O navegador pode suspender a aba e atrasar o próximo ciclo. Após falha, tentativas automáticas são espaçadas por uma hora. **Atualizar agora** consulta o catálogo e pede apenas os índices selecionados cujo conteúdo mudou.
+
+## O que cada resultado significa
+
+| Mensagem | Evidência e como agir |
+| --- | --- |
+| Ameaça conhecida | O servidor exato coincide com ao menos uma lista do PhishDestroy dentro do prazo. Evite abrir. Pode haver erro, remoção recente ou reaproveitamento do domínio. |
+| Fortes indícios de golpe | Um sinal grave como credenciais antes do servidor, um nome de serviço disfarçado junto com pedido de pagamento ou uma extensão dupla. Confirme no aplicativo oficial. |
+| Endereço suspeito | Uma coincidência apenas no Phishunt, uma grafia bancária semelhante ou outro aviso, como nome parecido, encurtador ou redirecionamento. Solicite o endereço direto por um canal conhecido. |
+| Análise inconclusiva | Alguma base foi desativada, venceu ou ficou indisponível, o relógio está inconsistente ou o nome não se qualifica. Os avisos de abertura ainda têm prioridade se presentes. |
+| Nenhum indício identificado | As quatro bases foram consultadas e as verificações de abertura não produziram alerta. Golpes novos, conteúdo em caminhos específicos e destinos posteriores ainda podem escapar. Confira o remetente. |
+
+Um alerta de compartilhamento é independente. Um endereço sem sinais de golpe pode conter um token que dá acesso a dados privados. A triagem aceita no máximo 4.096 unidades UTF-16. Não resolve DNS, não confere certificados, não segue redirecionamentos e não executa conteúdo. O host exibido na tela pode ser privado. Os portais de consulta manual continuam opcionais e não fornecem dados para o resultado.
+
+## Fontes e cobertura
+
+| Fonte · coleta de 28/12/2026, 21h11 UTC | Nomes aceitos | Com final .br | Renovação | Fora da análise após |
+| --- | ---: | ---: | ---: | ---: |
+| PhishDestroy · Domínios ativos | 126.075 | 374 | 24 h | 48 h |
+| PhishDestroy · Conteúdo sinalizado | 25.652 | 208 | 12 h | 24 h |
+| Phishunt · Suspeitas recentes | 766 | 3 | 6 h | 12 h |
+| Banco Central do Brasil · Domínios bancários | 529 | 529 | 24 h | 48 h |
+
+**Alertas.** Os dois recortes do [PhishDestroy](https://github.com/phishdestroy/destroylist#data-feeds) compartilham 25.554 impressões. O [fornecedor](https://phishdestroy.io/pt-br/dataset) indica CC0 para os dados e MIT para o repositório. Mantivemos a [licença original](../public/assets/links/LICENSE.txt). A [cópia pública do Phishunt](https://github.com/0xDanielLopez/phishunt-feed) reúne endereços suspeitos de uma janela móvel de 24 horas, sob [CC0 e termos de uso](https://phishunt.io/tos/). De 768 linhas no ensaio, sobraram 766 servidores únicos válidos. Desses, 357 não apareciam no PhishDestroy. O conjunto de alertas contém **126.530 servidores distintos**. Não somar coincidências como provas independentes. O Phishunt avalia URLs, e outra página do mesmo servidor pode não estar envolvida. O Redact mostra suspeita, sem atribuir fraude confirmada.
+
+**Referência bancária.** O [Banco Central](https://dadosabertos.bcb.gov.br/dataset/relacao-de-instituicoes-em-funcionamento-no-pais) publica o [cadastro de domínios verificados](https://dadosabertos.bcb.gov.br/dataset/relacao-de-instituicoes-em-funcionamento-no-pais/resource/8e8c1c4d-1061-4b96-91a3-3abee38f332a). Na coleta, 805 de 1.871 registros tinham domínio próprio ou de integrante de conglomerado. O aplicativo descarta registros sem domínio verificado. Só conserva os 529 nomes públicos distintos. A base original e sua derivação independente são cobertas pela [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Veja os [créditos e método](../public/assets/links/SOURCES.txt). Para obter a base derivada completa sem custo, abra **Domínios bancários → Salvar base em JSON**. Nenhum caso analisado integra esse arquivo.
+
+O cadastro identifica correspondência exata, vínculo com domínio superior e grafia que lembra outra referência. Só esse último caso acrescenta um alerta. Nenhum registro remove um sinal de perigo. Uma referência pode pertencer a outra instituição do mesmo grupo. A ausência no cadastro, por si só, é neutra. Não verificamos o titular do site visitado, o recebedor de um Pix ou a autenticidade de um boleto.
+
+Datas e vencimentos se referem à coleta de cada fonte pelo emissor. Não comprovam a atualização de cada registro pelo fornecedor. Uma nova consulta pode trazer os mesmos dados. Os prazos são escolhas do Redact. Fontes podem mudar o formato, licença, volume ou disponibilidade.
+
+O foco brasileiro vem das [verificações de texto](../public/core/link-br.js), independentes das listas. São 21 grupos de referências entre serviços públicos, bancos, pagamentos, comércio e redes sociais, além de sinais combinados de entrega, taxa, CPF, IRPF, IPVA, CNH, multas, falsas centrais, benefícios como INSS, FGTS e Bolsa Família, ofertas, comprovantes e promessas de Pix. Há tratamento seletivo de Punycode, letras parecidas, inversões, repetições, domínios aparentes e contexto de acesso, atualização cadastral ou cobrança. A [Public Suffix List](https://publicsuffix.org/list/) ajuda a identificar o domínio registrável e o limite de contas em hospedagens compartilhadas. Não se presume confiança só por reconhecer um nome. Há falsos positivos e falsos negativos. A contagem .br não mede eficácia no Brasil. Não foi aferida uma taxa de detecção de golpes brasileiros.
+
+## O que sai e o que fica
+
+O [transporte](../public/core/link-transport.js) usa GET sem corpo, cookies, credenciais ou referenciador. O navegador consulta somente o [canal fixo](../public/core/link-channel.js) quando autorizado e habilitado. Os [endereços de origem](../public/core/link-feeds.js) são usados pelo coletor. A consulta ao Banco Central seleciona apenas os campos públicos de domínio e tipo de vínculo. O GitHub pode ver IP, horário, dados técnicos e origem do aplicativo, que pode ser `null` no HTML local. Nenhum pedido inclui o endereço analisado, domínio, hash ou resultado. No modo estrito, a edição HTTP ainda pode acessar a própria origem para obter o código do aplicativo. O HTML portátil estrito funciona sem rede desde a primeira abertura.
+
+Para cada consulta do usuário, o navegador compara um prefixo de 128 bits de SHA-256 do servidor ASCII exato com índices ordenados. Não há envio de prefixos. O domínio pai, filhos ou vizinhos não herdam um alerta. Há risco residual de colisão. A estrutura compacta não torna secretos os nomes públicos. O aplicativo não grava um histórico de casos.
+
+O [coletor automatizado](../links/collect.mjs) prepara dados para o emissor separado. O [gerador da distribuição](../links/atualizar.mjs) reconstrói os índices incluídos apenas quando o desenvolvedor executa `node links/atualizar.mjs`. Essa tarefa baixa as quatro bases e confere a licença MIT original do PhishDestroy. Antes de redistribuir, confira os termos atuais de todas as fontes. Depois de revisar o resultado, regenere as variantes com `node portable.mjs` e `node portable.mjs --links`. As atualizações no navegador funcionam independentemente dessa etapa e não modificam os arquivos do projeto.
+
+- A leitura descarta respostas fora de HTTP 200, redirecionamentos, formatos inesperados, UTF-8 inválido e dados acima de 12 MiB descomprimidos por arquivo do PhishDestroy, 4 MiB para Phishunt ou 2 MiB para o BCB. Há tempo limite de 30 segundos para a transferência. As listas são processadas uma de cada vez, com pausas entre blocos. A ordenação e verificações de integridade usam a linha principal e podem afetar aparelhos modestos.
+- O filtro de alertas limita os erros de formato a 1,5%. A mesma regra inclui duplicatas do PhishDestroy. Diferentes URLs do Phishunt podem compartilhar um host. O cadastro rejeita campos adicionais, tipos desconhecidos ou paginação incompleta. Há limites absolutos e relativos de volume. Para as bases regulares aceitamos de 55% a 200% da contagem anterior. Para a janela móvel do Phishunt aceitamos de 20% a 500%. Uma lista reprovada não substitui a anterior. Ainda é possível uma alteração plausível escapar. Remoções entram pela substituição completa de cada índice.
+- O IndexedDB pode guardar duas edições assinadas por fonte e instalação. A chave pública de confiança acompanha a aplicação. A versão 0.9.0 não utiliza as cópias do canal antigo com selo gerado pelo navegador. O [protocolo e os limites de recuperação](CANAL-LINKS.md) documentam as verificações de assinatura, resumo, relógio, formato e avanço de edição. A assinatura não substitui a curadoria das fontes. O canal YARA-X permanece independente.
+- As preferências e horários técnicos podem ser guardados em armazenamento local. Para removê-los, limpe os dados da aplicação no navegador, considerando que a origem pode ser compartilhada. Extensões, teclado e sistema operacional podem ter suas próprias políticas. O serviço é usado sem plano pago ou conta. Há consumo de dados, CPU e armazenamento. A disponibilidade futura de terceiros não é garantida.
+
+## Validação
+
+Os [testes de índices e transporte](../tests/link-feeds.test.mjs), [sinais brasileiros](../tests/link-br.test.mjs), [armazenamento](../tests/link-archive.test.mjs) e [fluxos de navegador](../tests/link-safety.test.mjs) usam casos fictícios. As listas da distribuição são dados passivos. Nenhum destino listado foi visitado. Consulte [o registro de revisão](REVISAO.md) para os ensaios com a fonte real, tamanhos e limitações. Ainda faltam medições em aparelhos físicos e avaliação com um conjunto brasileiro rotulado, obtido com autorização.

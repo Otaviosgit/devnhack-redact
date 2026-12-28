@@ -6,7 +6,7 @@ export const clamSupported=location.protocol==='http:'&&location.hostname==='127
 const supported=clamSupported
 const memoryLimit=64*1024*1024
 const nativeLimit=1024*1024*1024
-const standalone='A triagem funciona aqui. Para usar o ClamAV, abra “Abrir Redact.exe” no pacote local do Windows x64.'
+const standalone='Esta edição funciona sem o ClamAV. O motor opcional requer o auxiliar “Abrir Redact.exe” do Windows x64.'
 const failures={
   missing:'Motor indisponível. Confira a instalação pelo iniciador do Redact no Windows x64.',
   empty:'Faltam bases locais. Abra as configurações do ClamAV e atualize as bases.',

@@ -1,37 +1,46 @@
 import {initialPack,pinnedKey} from '../assets/rules/initial.js'
-import {preferenceKey,localRecord,downloadPack,readPackageFile,savePackageFile,newerVersion} from './channel.js'
+import {checkProgress,sameRelease,preferenceKey,localRecord,downloadPack,readPackageFile,savePackageFile,newerVersion} from './channel.js'
 import {verifyHeader,openCatalog} from './catalog.js'
 
 const day=86400000
-function compatible(before,after){
-  return before.license===after.license&&before.sources.every((old,i)=>{
-    const src=after.sources[i]
-    return src?.origin===old.origin&&src.channel===old.channel&&src.sourceDate>=old.sourceDate
-  })
+export function compatible(before,after){
+  return before.license===after.license&&after.sourceDate>=before.sourceDate&&
+    before.sources.length===after.sources.length&&before.sources.every((old,i)=>{
+      const src=after.sources[i]
+      return src?.origin===old.origin&&src.channel===old.channel&&src.sourceDate>=old.sourceDate&&
+        (old.channel!=='YARA Forge'||src.release>=old.release)
+    })
 }
 export async function validateReplacement({active,pack,key,trial}){
   await verifyHeader(pack,key)
-  if(pack.serial<active.pack.serial)throw Error('Versão anterior recusada.')
+  checkProgress(active.pack,pack)
   if(pack.serial===active.pack.serial){
-    if(pack.sha256!==active.pack.sha256||pack.issued!==active.pack.issued||
-      pack.count!==active.pack.count||pack.revision!==active.pack.revision||pack.appVersion!==active.pack.appVersion)throw Error('Versão em conflito.')
     if(pack.payload!==undefined&&pack.payload!==active.pack.payload)await openCatalog(pack,key)
     return active
   }
   const next=await openCatalog(pack,key)
-  if(!compatible(active,next)||Date.parse(pack.issued)<Date.parse(active.pack.issued))throw Error('Atualização incompatível.')
+  if(!compatible(active,next))throw Error('Atualização incompatível.')
   if(!await trial(next))throw Error('Falha na verificação local.')
   return next
 }
 
-function requestFeed(worker){
-  return new Promise(resolve=>{
-    const channel=new MessageChannel()
-    const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value)}
-    const timer=setTimeout(()=>finish(null),18000)
-    channel.port1.onmessage=e=>finish(e.data)
-    channel.port1.onmessageerror=()=>finish(null)
-    try{worker.postMessage('redact:rules:v1',[channel.port2])}catch{finish(null)}
+function requestFeed(worker,part,signal){
+  signal.throwIfAborted()
+  return new Promise((resolve,reject)=>{
+    const {port1,port2}=new MessageChannel()
+    const finish=value=>{
+      clearTimeout(timer)
+      signal.removeEventListener('abort',abort)
+      port1.close()
+      if(!value)reject(Error('Canal indisponível.'))
+      else resolve(value)
+    }
+    const abort=()=>{port1.postMessage('cancel');finish()}
+    const timer=setTimeout(abort,18000)
+    signal.addEventListener('abort',abort,{once:true})
+    port1.onmessage=e=>finish(e.data)
+    port1.onmessageerror=abort
+    try{worker.postMessage('redact:rules:'+part+':v1',[port2])}catch{finish()}
   })
 }
 
@@ -39,11 +48,12 @@ export function createProtection({render,trial,busy}){
   const web=['http:','https:'].includes(location.protocol)
   const portable=location.protocol==='file:'
   const served=web&&'serviceWorker' in navigator&&'caches' in globalThis
-  const updatable=portable||served
+  const isolated=portable&&!!document.querySelector('meta[name="redact-isolated"]')
+  const updatable=!isolated&&(portable||served)
   const root=new URL('./',document.baseURI)
   const feed=new URL('assets/rules/feed.json',root).href
   const cacheName='redact-rules-v1:'+encodeURIComponent(root.pathname)
-  let active,cache,working=false,checked=0,attempt=0,worker,notice='',degraded=false
+  let active,seed,cache,working=false,checked=0,attempt=0,worker,notice='',degraded=false
   let testing,automatic=served,decided=!portable,persistent=true,policy,repair
   let saved={checked:0,pack:null,previous:null}
   let history=[{serial:initialPack.serial,at:Date.parse(initialPack.issued),kind:'initial'}]
@@ -72,13 +82,14 @@ export function createProtection({render,trial,busy}){
   async function restore(){
     try{
       active=await openCatalog(initialPack,pinnedKey)
+      seed={pack:initialPack,sources:active.sources,sourceDate:active.sourceDate,license:active.license}
       let choice
       try{
         policy=await preferenceKey(portable)
         choice=localStorage.getItem(policy)
-        if(portable)automatic=choice==='auto'
+        if(portable)automatic=!isolated&&choice==='auto'
         else if(choice==='strict')automatic=false
-        decided=!portable||choice==='auto'||choice==='strict'
+        decided=isolated||!portable||choice==='auto'||choice==='strict'
       }catch{persistent=false}
       try{
         let record
@@ -96,7 +107,8 @@ export function createProtection({render,trial,busy}){
             if(!pack||pack.serial<=initialPack.serial)continue
             try{
               const candidate=await openCatalog(pack,pinnedKey)
-              if(!compatible(active,candidate)||Date.parse(pack.issued)<Date.parse(active.pack.issued))throw Error()
+              checkProgress(active.pack,pack)
+              if(!compatible(active,candidate))throw Error()
               active=candidate
               saved.pack=pack
               saved.previous=pack===record.pack?record.previous:null
@@ -122,19 +134,37 @@ export function createProtection({render,trial,busy}){
   }
   const startup=restore()
 
-  async function persist(state,signal){
+  async function persist(state,signal,next){
     if(portable&&policy){
       if(!decided){decided=true;remember()}
       return localRecord(policy,{...state,repair},signal)
     }
     if(!served){persistent=false;return}
+    // CacheStorage não oferece uma transação de leitura e escrita. Serialize
+    // por instalação para uma aba atrasada não substituir a edição mais nova.
+    const write=()=>persistWeb(state,signal,next)
+    return navigator.locks?navigator.locks.request(cacheName,{signal},write):write()
+  }
+  async function persistWeb(state,signal,next){
     cache??=await caches.open(cacheName)
     const current=await (await cache.match(feed))?.json().catch(()=>null)
-    if(current?.pack?.serial>(state.pack?.serial||initialPack.serial)){
+    const pack=current?.pack
+    if(pack&&(!sameRelease(pack,active.pack)||pack.payload!==active.pack.payload)){
+      let stored
       try{
-        const newer=await openCatalog(current.pack,pinnedKey)
-        if(compatible(active,newer))return {newer:true}
-      }catch{}
+        stored=await openCatalog(pack,pinnedKey)
+        checkProgress(seed.pack,pack)
+      }catch{stored=null}
+      if(stored&&compatible(seed,stored)){
+        if(pack.serial>=next.pack.serial)return {newer:true}
+        // Outra aba pode ter instalado uma edição intermediária durante o
+        // ensaio. Ela passa a ser a cópia de recuperação, se for mais recente.
+        if(pack.serial>active.pack.serial){
+          checkProgress(pack,next.pack)
+          if(!compatible(stored,next))throw Error('Atualização incompatível.')
+          state.previous=pack
+        }
+      }
     }
     signal.throwIfAborted()
     await cache.put(feed,new Response(JSON.stringify(state),{headers:{'Content-Type':'application/json'}}))
@@ -158,12 +188,9 @@ export function createProtection({render,trial,busy}){
     paint()
     try{
       const before=active
-      const pack=file?await readPackageFile(file):portable?await downloadPack(active,pinnedKey,signal):await requestFeed(worker)
+      const read=portable?undefined:part=>requestFeed(worker,part,signal)
+      const pack=file?await readPackageFile(file):await downloadPack(active,pinnedKey,signal,read)
       signal.throwIfAborted()
-      if(!pack){
-        notice='Canal indisponível. A base local continua em uso.'
-        return
-      }
       if(pack.serial>before.pack.serial)notice='Verificando a assinatura e testando as regras neste dispositivo…'
       paint()
       const next=await validateReplacement({active,pack,key:pinnedKey,trial:candidate=>{
@@ -177,7 +204,7 @@ export function createProtection({render,trial,busy}){
       const state={checked:file?checked:now,pack:changed?pack:saved.pack,previous:changed?saved.pack:saved.previous}
       if(portable||state.pack||file)state.history=events
       try{
-        const result=await persist(state,signal)
+        const result=await persist(state,signal,next)
         if(result?.newer){
           notice='Outra aba atualizou as regras. Reabra o Redact para usar a nova base.'
           return

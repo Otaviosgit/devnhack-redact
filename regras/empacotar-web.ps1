@@ -9,7 +9,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao montar a pasta web.' }
     $web = (Resolve-Path -LiteralPath '.local/web').Path
     $zip = Join-Path $project 'Redact-Web-0.7.0.zip'
-    $resources = node --input-type=module -e "import {assets} from './resources.mjs';console.log(JSON.stringify([...assets,'sw.js','LICENSE.txt','assets/rules/feed.json']))" | ConvertFrom-Json
+    $resources = node --input-type=module -e "import {staticFiles} from './resources.mjs';console.log(JSON.stringify(staticFiles))" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or !$resources -or (Test-Path -LiteralPath $zip)) { throw 'Lista ausente ou pacote já existente.' }
     $out = [IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
     try {

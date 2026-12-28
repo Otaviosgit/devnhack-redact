@@ -10,7 +10,7 @@ try {
     node portable.mjs --check
     if ($LASTEXITCODE -ne 0) { throw 'Versão portátil divergente.' }
     $files = @('Abrir Redact.exe','LEIA-ME.txt','LICENSE','Redact.html','server.mjs','resources.mjs',
-        'local/api.mjs','local/engine.mjs','proximas/cli/antivirus.mjs','public/sw.js','public/assets/rules/feed.json')
+        'local/api.mjs','local/engine.mjs','proximas/cli/antivirus.mjs','public/sw.js','canal/manifest.json','canal/regras.json')
     $files += @($assets | ForEach-Object { 'public/' + $_ })
     foreach ($file in $files) {
         $source = Get-Item -LiteralPath $file

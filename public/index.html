@@ -6,17 +6,21 @@
   <meta name="theme-color" content="#080a09">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="Proteja imagens, textos e logs. Verifique indícios de risco em arquivos e links no próprio navegador.">
-  <title>DevnHack Redact</title>
+  <title>Redact &amp; Check · DevnHack</title>
   <link rel="icon" href="marca.svg">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="protection.css">
+  <link rel="stylesheet" href="check.css">
+  <link rel="stylesheet" href="photo.css">
+  <link rel="stylesheet" href="domain.css">
+  <link rel="stylesheet" href="link-safety.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Ir para o editor</a>
   <header>
-    <div class="brand"><img src="marca.svg" alt="" width="38" height="26">DevnHack <span>Redact</span></div>
+    <div class="brand"><img src="marca.svg" alt="" width="38" height="26"><div>Redact <span>&amp; Check</span><small>DevnHack</small></div></div>
     <nav aria-label="Área de trabalho">
       <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Imagem</button>
       <button data-mode="text"><i data-icon="code-xml"></i>Texto e código</button>
@@ -24,9 +28,10 @@
       <button data-mode="downloads"><i data-icon="file-search"></i>Downloads</button>
     </nav>
     <div class="utilities">
-      <button id="privacy"><i data-icon="shield-check"></i>100% local</button>
+      <button id="privacy" aria-label="Privacidade e uso offline"><i data-icon="shield-check"></i>Análise local</button>
       <span class="divider"></span>
       <button class="ib desktop" id="keys" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)"><i data-icon="keyboard"></i></button>
+      <button class="ib" id="settings" aria-label="Configurações" title="Configurações" aria-haspopup="dialog"><i data-icon="settings-2"></i></button>
       <button class="ib" id="help" aria-label="Ajuda e privacidade" title="Ajuda e privacidade"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.2 9a2.86 2.86 0 1 1 4.25 2.5Q12 12.4 12 13.6M12 16.6h.01"/></svg></button>
     </div>
   </header>
@@ -50,7 +55,7 @@
       <div class="inspect-wrap">
         <div class="inspect-head">
           <div>
-            <div class="inspect-label"><i data-icon="scan-line"></i> Triagem local</div>
+            <div class="inspect-label"><i data-icon="scan-line"></i><span id="analysisPlace">Análise neste dispositivo</span></div>
             <h1 id="downloadTitle">Antes de abrir<span>.</span></h1>
           </div>
           <div class="switch-input" role="group" aria-label="Tipo de verificação">
@@ -62,6 +67,11 @@
         <input type="file" id="indicators" accept=".txt,.sha256,text/plain" hidden>
         <div class="inspect-grid">
           <div class="inspect-main">
+            <section id="readingGap" class="inspect-box" aria-labelledby="gapTitle" hidden>
+              <h2 id="gapTitle" tabindex="-1">Leitura interrompida</h2>
+              <p id="gapReason"></p>
+              <details><summary>Limites desta leitura</summary><p>Sem um resultado completo, não confirme a integridade nem a ausência de vírus. O arquivo não foi executado. Nenhuma conclusão foi mantida.</p></details>
+            </section>
             <div id="downloadStart" class="inspect-box">
               <div class="scan-art" aria-hidden="true">
                 <svg viewBox="0 0 260 148" fill="none" stroke="currentColor">
@@ -79,20 +89,23 @@
               </div>
               <div id="fileEntry">
                 <span class="engine-label"><i data-icon="scan-line"></i>YARA-X · WebAssembly</span>
-                <h2>Verifique um download</h2>
+                <h2>Verificar arquivo</h2>
                 <p>Procure sinais de risco no próprio navegador, sem executar o arquivo nem enviá-lo à internet.</p>
                 <button class="btn primary" id="pickDownload"><i data-icon="folder-open"></i>Escolher arquivo</button>
                 <span class="mono" id="fileCapacity"></span>
               </div>
               <div id="linkEntry" hidden>
-                <h2>Confira o destino</h2>
-                <p>Veja o endereço do site sem visitá-lo. O Redact não segue redirecionamentos.</p>
+                <h2>Verificar link</h2>
+                <p>Cole um link para conferir na hora. Comparamos o servidor com listas de fraude e procuramos sinais de golpe sem abrir a página.</p>
                 <textarea id="candidateLink" rows="2" placeholder="https://exemplo.test/download" aria-label="Link para verificar" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                 <button class="btn primary" id="checkLink"><i data-icon="search"></i>Verificar link</button>
               </div>
               <div class="examples">
                 <button class="try-example" id="downloadDemo">Usar exemplo fictício <i data-icon="arrow-right"></i></button>
+                <button class="try-example" id="pixDemo" hidden>Testar golpe do Pix <i data-icon="arrow-right"></i></button>
+                <button class="try-example" id="transitDemo" hidden>Multa falsa <i data-icon="arrow-right"></i></button>
                 <button class="try-example" id="yaraDemo" aria-label="Testar YARA-X com um perfil de celular fictício">Testar YARA-X <i data-icon="scan-eye"></i></button>
+                <button class="try-example" id="photoDemo">Foto com GPS <i data-icon="map-pin"></i></button>
               </div>
             </div>
             <div id="scanMeter" class="inspect-box" hidden>
@@ -104,10 +117,29 @@
             <button id="cancelDownload" class="btn" hidden>Cancelar análise</button>
             <section class="inspect-box" id="downloadReport" aria-labelledby="verdict" hidden>
               <div id="reportTop"></div>
+              <div id="bankReference" hidden></div>
               <div id="verdictBox" aria-live="polite" aria-atomic="true">
+                <div class="mono" id="linkRating" hidden></div>
+                <span class="case-label">Antes de abrir</span>
                 <div class="verdict-row"><span id="verdictIcon"></span><h2 id="verdict" tabindex="-1"></h2></div>
                 <p id="nextStep"></p>
+                <p id="advice"></p>
               </div>
+              <details id="easyExplanation">
+                <summary>Explicar em linguagem simples</summary>
+                <p id="easyText"></p>
+                <small>Explicação local · sem IA e sem envio de dados</small>
+              </details>
+              <div class="coverage-note">
+                <i data-icon="scan-eye"></i>
+                <div><strong id="scopeLabel"></strong><p id="scopeLimit"></p></div>
+              </div>
+              <section id="shareReview" aria-labelledby="shareTitle">
+                <h3 id="shareTitle"><i data-icon="eye-off"></i>Antes de compartilhar</h3>
+                <p id="shareAdvice"></p>
+                <div id="photoCard"></div>
+                <button class="btn" id="editPhoto" hidden><i data-icon="image"></i>Proteger uma cópia</button>
+              </section>
               <section id="yaraResult" aria-labelledby="yaraTitle" hidden>
                 <div class="yara-line">
                   <h3 id="yaraTitle"><i data-icon="scan-line"></i>YARA-X</h3>
@@ -128,8 +160,11 @@
                 <button id="clamFix" class="link" hidden>Configurar ClamAV <i data-icon="arrow-right"></i></button>
               </section>
 
-              <div id="checked"></div>
-              <div id="omitted"></div>
+              <details id="technical">
+                <summary>Detalhes técnicos</summary>
+                <div id="checked"></div>
+                <div id="omitted"></div>
+              </details>
               <div class="inspect-actions">
                 <button class="btn primary" id="again"><i data-icon="plus"></i><span>Outro arquivo</span></button>
                 <button class="btn" id="forgetResult"><i data-icon="x"></i>Limpar análise</button>
@@ -137,10 +172,20 @@
             </section>
           </div>
           <div class="inspect-rail">
+            <section class="inspect-box" id="linkSafety" aria-labelledby="linkSafetyTitle" hidden>
+              <div class="rail-title"><h2 id="linkSafetyTitle"><i data-icon="layers"></i>Central de fontes</h2></div>
+              <div id="linkLists"></div>
+            </section>
+            <section class="inspect-box" id="domainPanel" aria-labelledby="domainTitle" hidden>
+              <div class="rail-title"><h2 id="domainTitle"><i data-icon="globe"></i>Consultar domínio</h2></div>
+              <p id="domainStatus">Sem consulta externa</p>
+              <p id="domainHint"></p>
+              <button id="consultDomain" class="btn" aria-haspopup="dialog" aria-describedby="domainHint"><i data-icon="copy"></i>Consultar em outro site</button>
+            </section>
             <section class="inspect-box" id="protection" aria-labelledby="protectionTitle">
               <div class="rail-title">
                 <h2 id="protectionTitle"><i data-icon="shield-check"></i>Central de proteção</h2>
-                <span class="mono protection-version">0.7.0</span>
+                <span class="mono protection-version">0.9.0 · edição local</span>
               </div>
               <div class="mode-heading">
                 <span id="modeLabel">Próxima análise</span>
@@ -312,7 +357,7 @@
           </div>
           <div id="metadata" hidden></div>
         </div>
-        <div class="side-foot"><i data-icon="shield-check"></i><p>Seus dados ficam neste dispositivo.</p></div>
+        <div class="side-foot"><i data-icon="shield-check"></i><p>Antes de compartilhar, confira a cópia.</p></div>
       </aside>
     </div>
     <section id="batch" hidden>

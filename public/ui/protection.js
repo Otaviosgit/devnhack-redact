@@ -213,7 +213,7 @@ function updateControls(busy){
   let introduced=false
   function render({active,checked,working,updatable,connected,notice,degraded,
     automatic,portable,decided,persistent,history=[],newVersion}){
-    const available=portable||updatable
+    const available=updatable
     const enabled=available&&automatic
     const locked=!active||working||busy()
     const first=portable&&!decided
@@ -228,10 +228,13 @@ function updateControls(busy){
       'No modo offline estrito, a base só muda se você importar um pacote. Ao ativar as automáticas, '+
       (portable?'o Redact consulta o GitHub':'o Redact consulta o servidor desta edição')+
       ' a cada 24 h. '+(portable?'O GitHub':'O servidor')+' pode ver seu IP. Arquivos e hashes ficam no dispositivo.')
-    write('networkInfo','As consultas automáticas exigem que o Redact esteja aberto e online. A verificação usa a última base válida se a atualização falhar. A instalação de uma nova versão do aplicativo é manual.')
+    const hosted=!!document.querySelector('meta[name="redact-static"]')
+    write('networkInfo','Se a atualização falhar, a última base válida continua em uso. '+
+      (hosted?'Offline estrito suspende as consultas de regras. Ao abrir o site ou atualizar o aplicativo, o navegador ainda pode acessar o servidor e revelar seu IP. Para trabalhar sem rede desde a abertura, use o HTML portátil.':
+       'As consultas automáticas exigem que o Redact esteja aberto e online. A instalação de uma nova versão do aplicativo é manual.'))
     strict.setAttribute('aria-pressed',String(!enabled))
     auto.setAttribute('aria-pressed',String(!!enabled))
-    strict.disabled=!active
+    strict.disabled=!active||!available
     auto.disabled=!available||locked
     check.hidden=!enabled
     check.disabled=!enabled||!connected||locked
@@ -271,7 +274,17 @@ function updateControls(busy){
 
 export function protection({modal,busy}){
   const updates=updateControls(busy)
-  let timer,start=0,mode=recommended,current,selected,inventory
+  let timer,start=0,mode=recommended,current,selected,inventory,preferences
+  const listeners=new Set()
+  function publishPreferences(){
+    if(!preferences)return
+    for(const receive of listeners)receive({...preferences,mode,count:selected?.entries.size||0,disabled:disabled.size})
+  }
+  function observePreferences(receive){
+    listeners.add(receive)
+    publishPreferences()
+    return ()=>listeners.delete(receive)
+  }
   const disabled=new Set()
   const forge=element('div'),release=element('dd')
   forge.hidden=true
@@ -324,6 +337,7 @@ export function protection({modal,busy}){
     shortcutText.textContent='Análise '+modes[mode]+' · Alterar'
     shortcut.hidden=!selected
     if(selected)inventory?.(current,selected,disabled)
+    publishPreferences()
   }
   function reset(){
     disabled.clear()
@@ -353,7 +367,9 @@ export function protection({modal,busy}){
     busy,
     trial:trialCatalog,
     render(state){
-      const {active}=state
+      const {active,portable,updatable,automatic,working,notice,persistent,checked}=state
+      preferences={portable,updatable,automatic,working,busy:busy(),notice,persistent,checked,
+        serial:active?.pack.serial,issued:active?.pack.issued,sources:active?.sources.map(s=>s.origin)||[]}
       if(active!==current){
         current=active
         const channel=active?.sources.find(source=>source.channel==='YARA Forge')
@@ -369,6 +385,7 @@ export function protection({modal,busy}){
       write('editionInfo',active?'A base reúne '+num(active.pack.count)+' regras externas e '+num(active.entries.size-active.pack.count)+' da DevnHack. Inclui regras normalizadas pelo YARA Forge. A quantidade de regras não mede a chance de detecção. As regras de certificados buscam sinais de assinaturas suspeitas. Pode haver falsos positivos.':'Não foi possível autenticar a base local.')
       for(const input of inputs)input.disabled=!active||busy()
       get('viewRules').disabled=!active||busy()
+      publishPreferences()
     }
   })
   updates.bind(center)
@@ -387,5 +404,5 @@ export function protection({modal,busy}){
     if(stage==='hash'&&fraction>0)bar.value=100*fraction
     else bar.removeAttribute('value')
   }
-  return {...center,limit,progress,resetProgress,reset,ready:async()=>{await center.ready();return selected}}
+  return {...center,limit,progress,resetProgress,reset,observePreferences,canLeave:()=>!!preferences?.automatic,ready:async()=>{await center.ready();return selected}}
 }

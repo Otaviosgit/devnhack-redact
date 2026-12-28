@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {launch,url} from './browser.mjs'
+import {channelPaths,firstCheck} from './channel-state.mjs'
 import {status} from '../local/engine.mjs'
 import {assets} from '../resources.mjs'
 
@@ -17,7 +18,7 @@ try{
   const ctx=await browser.newContext({locale:'pt-BR',viewport:{width:1400,height:900},reducedMotion:'reduce'})
   const errors=[],calls=[],checks=[]
   const {origin,pathname}=new URL(url)
-  const feed=new URL('assets/rules/feed.json',url).href
+  const endpoints=channelPaths.map(name=>new URL(name,url).href)
   const technical='redact-rules-v1:'+encodeURIComponent(pathname)
   const expected=assets.map(file=>new URL(file==='index.html'?'':file,url).href).sort()
   ctx.on('request',req=>{
@@ -25,9 +26,9 @@ try{
     if(u.origin!==origin||u.search)errors.push('Destino inesperado')
     else if(u.pathname.startsWith('/local/'))calls.push([req.method(),u.pathname])
     else if(req.method()!=='GET')errors.push('Envio inesperado')
-    else if(u.href===feed){
+    else if(endpoints.includes(u.href)){
       checks.push(req.allHeaders().then(headers=>!!req.serviceWorker()&&req.postDataBuffer()===null&&
-        !headers.cookie&&!headers.authorization&&!headers.referer,()=>false))
+        !headers.cookie&&!headers.authorization&&!headers.referer&&u.href,()=>false))
     }else if(u.protocol!=='blob:'&&u.pathname!=='/sw.js'&&!expected.includes(u.href))errors.push('Recurso inesperado')
   })
   const page=await ctx.newPage()
@@ -35,24 +36,14 @@ try{
   await page.goto(url+'#downloads')
   await page.waitForSelector('#downloadDemo')
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
-  await page.waitForFunction(async({technical,feed})=>{
-    if(!await caches.has(technical))return false
-    return !!await (await caches.open(technical)).match(feed)
-  },{technical,feed})
-  const checkedAt=()=>page.evaluate(async({technical,feed,expected})=>{
+  const checkedAt=async()=>page.evaluate(async({technical,checked,expected})=>{
     const keys=await caches.keys()
     if(keys.length!==2||!keys.includes(technical))throw Error('Conjunto de caches inesperado')
-    const rules=await caches.open(technical)
-    const requests=await rules.keys()
-    if(requests.length!==1||requests[0].url!==feed||requests[0].method!=='GET')throw Error('Chave técnica inesperada')
-    const state=await (await rules.match(feed)).json()
-    if(Object.keys(state).sort().join(',')!=='checked,pack,previous'||state.pack!==null||state.previous!==null||
-      !Number.isSafeInteger(state.checked)||state.checked<=0||state.checked>Date.now())throw Error('Estado técnico inesperado')
     const app=await caches.open(keys.find(key=>key!==technical))
     const paths=(await app.keys()).map(req=>req.url).sort()
     if(paths.length!==expected.length||paths.some((path,i)=>path!==expected[i]))throw Error('Cache com itens fora dos recursos públicos')
-    return state.checked
-  },{technical,feed,expected})
+    return checked
+  },{technical,checked:await firstCheck(page,url),expected})
   const checked=await checkedAt()
   await page.click('#downloadDemo')
   await page.waitForSelector('#runClam')
@@ -76,7 +67,8 @@ try{
     assert.equal(reply.cleanupFailed,false)
     await page.waitForSelector('#clamResult[data-tone=done]')
     assert.match(await page.textContent('#clamResult'),/Nenhuma ameaça detectada/)
-    assert.equal(await page.innerText('#verdict'),demo?'Não abra agora':'Sem alertas nesta análise')
+    const old=(await page.innerText('#scopeLimit')).includes('mais de 30 dias')
+    assert.equal(await page.innerText('#verdict'),demo?'Não abra agora':old?'Resultado inconclusivo':'Sem alertas nesta análise')
     assert.deepEqual(temporaries(),before)
     assert.deepEqual(calls.splice(0),[['GET','/local/antivirus'],['POST','/local/scan']])
     console.log(demo?'Alerta de extensão dupla preservado.':'Documento sintético verificado com SHA-256 independente.')
@@ -84,7 +76,7 @@ try{
   await page.click('#forgetResult')
   assert.equal(await page.textContent('#clamResult'),'')
   assert.deepEqual(errors,[])
-  assert.deepEqual(await Promise.all(checks),[true],'Esperada uma consulta pública sem dados ou credenciais')
+  assert.deepEqual(await Promise.all(checks),endpoints,'Consulta inesperada ou com dados extras')
   assert.equal(await checkedAt(),checked)
   console.log('ClamAV '+info.version+', base diária '+info.serial+'. Sem temporários adicionais ou respostas privadas em cache.')
 }finally{await browser.close()}

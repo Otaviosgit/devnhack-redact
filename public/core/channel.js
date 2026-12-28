@@ -1,12 +1,13 @@
-// A edição file: só lê dois objetos públicos fixos, sem qualquer parâmetro.
-// CSP em portable.mjs usa os mesmos destinos. Nunca use links recebidos na resposta.
+// O HTML portátil e a web seguem o mesmo protocolo. Só o transporte muda.
+// Nunca siga links recebidos nos dados. A CSP do portátil usa os destinos abaixo.
 import {verifyHeader} from './catalog.js'
 
 const path='https://api.github.com/repos/Otaviosgit/devnhack-redact/contents/canal/'
 export const manifestURL=path+'manifest.json'
 export const packageURL=path+'regras.json'
+export const manifestLimit=4096
 export const packageLimit=7*1024*1024
-export const appVersion='0.7.0'
+export const appVersion='0.9.0'
 
 export function newerVersion(version){
   if(!version)return ''
@@ -44,14 +45,34 @@ async function readJSON(url,limit,signal){
   }
 }
 
-export async function downloadPack(active,key,signal){
-  const header=await readJSON(manifestURL,4096,signal)
+// Assinatura e campos devem corresponder ao mesmo exemplar, mesmo se o
+// servidor publicar outra edição entre as duas leituras.
+export function sameRelease(a,b){
+  return ['serial','issued','revision','count','sha256','appVersion','signature'].every(k=>a[k]===b[k])
+}
+export function checkProgress(before,after){
+  if(after.serial<before.serial)throw Error('Versão anterior recusada.')
+  if(after.serial===before.serial){
+    if(!sameRelease(before,after))throw Error('Versão em conflito.')
+    return
+  }
+  // A base nº 5 já circulava sem appVersion. Só as sucessoras
+  // precisam carregar a versão de distribuição na assinatura.
+  const rank=v=>v.split('.').reduce((n,x)=>n*1000000n+BigInt(x),0n)
+  if(!after.appVersion||rank(after.appVersion)<rank(before.appVersion??'0.7.0')||
+    Date.parse(after.issued)<Date.parse(before.issued))throw Error('Atualização incompatível.')
+}
+export async function downloadPack(active,key,signal,read){
+  const header=read?await read('manifest'):await readJSON(manifestURL,manifestLimit,signal)
+  signal.throwIfAborted()
   await verifyHeader(header,key)
   if(Object.hasOwn(header,'payload'))throw Error()
-  if(header.serial<=active.pack.serial)return header
-  const candidate=await readJSON(packageURL,packageLimit,signal)
-  // Alteração entre as duas leituras exige nova consulta.
-  if(!candidate?.payload||candidate.signature!==header.signature)throw Error()
+  checkProgress(active.pack,header)
+  if(header.serial===active.pack.serial)return header
+  signal.throwIfAborted()
+  const candidate=read?await read('pack'):await readJSON(packageURL,packageLimit,signal)
+  signal.throwIfAborted()
+  if(!candidate?.payload||!sameRelease(header,candidate))throw Error()
   return candidate
 }
 

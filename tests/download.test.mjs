@@ -282,9 +282,10 @@ test('Relatório e erros ficam restritos a campos previstos, sem valor bruto ou 
   const secret='marcador-privado-ficticio'
   const data='<html><input type="password" value="'+secret+'">'
   const report=await inspectDownload(file(data,secret+'.'+secret))
-  assert.deepEqual(Object.keys(report).sort(),['checks','ext','findings','hash','size','type'])
+  assert.deepEqual(Object.keys(report).sort(),['checks','ext','findings','hash','partial','size','type'])
+  assert.equal(report.partial,true)
   for(const f of report.findings){
-    assert.deepEqual(Object.keys(f).sort(),['detail','level','title'])
+    assert.deepEqual(Object.keys(f).sort(),f.level==='limit'?['detail','level','partial','title']:['detail','level','title'])
     assert.ok(['limit','info','warning','danger'].includes(f.level))
   }
   assert.equal(report.ext,'Outra')

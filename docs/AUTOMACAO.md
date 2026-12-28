@@ -1,4 +1,6 @@
-# Manutenção das regras no GitHub
+# Manutenção das regras YARA-X no GitHub
+
+Para as bases de phishing e a referência bancária, veja o [canal de links da versão 0.9.0](CANAL-LINKS.md). Cada canal tem chave, calendário, arquivos, condições de publicação e preferências de download próprios. A documentação abaixo trata do catálogo de arquivos.
 
 O [fluxo de manutenção](../.github/workflows/regras.yml) consulta as fontes no GitHub Actions. O computador do titular pode ficar desligado. A distribuição continua sendo um arquivo HTML local. O fluxo não cria site, Release, tag ou serviço no dispositivo do usuário.
 
@@ -7,6 +9,14 @@ O [fluxo de manutenção](../.github/workflows/regras.yml) consulta as fontes no
 O repositório inclui o [manifesto](../canal/manifest.json) e a [base assinada](../canal/regras.json) da edição nº 5. As duas cópias derivam exclusivamente da base pública incorporada. **Emitir edições novas exige configurar a chave de assinatura.** Sem o segredo, uma proposta nova gera um aviso e a edição existente permanece disponível. A configuração e a execução do fluxo remoto não fazem parte dos testes locais.
 
 O fluxo aceita somente o repositório público `Otaviosgit/devnhack-redact` na branch `main`. Utiliza executores Linux padrão, sem Actions Cache, hospedagem externa ou armazenamento de artefatos de CI. A [política de cobrança do Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) mantém gratuitos os executores padrão em repositórios públicos. Mudanças de visibilidade, políticas ou plano exigem nova avaliação. Rede e armazenamento locais dependem do dispositivo.
+
+## Proteção da main
+
+O [conjunto de regras da main](https://github.com/Otaviosgit/devnhack-redact/rules/30729027) foi ativado em 28/12/2026 para `refs/heads/main`, sem exceções. Impede exclusão, reescrita do histórico e commits de merge. Use squash ou rebase para incorporar um pull request. As [regras de branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) permitem que um commit de um só pai avance a branch normalmente.
+
+O fluxo usa `contents: write` somente na etapa final. Ele confere os dois caminhos permitidos e recusa a publicação se a branch avançar antes do envio. A restrição aos dois JSON está no código do workflow. A regra de branch não restringe a escrita por caminho. O bot assina os dados das regras, não o commit Git. Exigir PR, uma assinatura Git ou verificações ausentes no novo commit bloquearia o publicador atual.
+
+A proteção também permite envios diretos de quem tiver acesso de escrita. Avalie [o risco para os segredos](https://docs.github.com/en/actions/reference/security/secure-use) antes de ampliar esse acesso. Se mudar as exigências de revisão, adapte primeiro a publicação automática. Para rever ou reverter somente esta configuração, um administrador pode abrir **Settings → Rules → Rulesets → Redact - proteger main**. Registre o motivo e as regras efetivas antes de qualquer alteração.
 
 ## Preparação exclusiva do titular
 
@@ -33,6 +43,31 @@ O código do workflow e os registros das execuções são públicos. O usuário 
 
 A execução semanal está agendada para terça-feira às 08h37 UTC. O GitHub pode atrasar ou suprimir execuções em períodos de carga elevada. Os [agendamentos podem ser desativados após 60 dias sem atividade](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) em um repositório público. Confira a aba Actions periodicamente. Sem rede, com limite de API atingido, com alterações de licença ou com a manutenção interrompida, a última versão continua disponível. O fluxo não produz commits vazios para manter o agendamento.
 
+### Conferir a agenda sem credenciais
+
+O GitHub não documenta uma opção para remover o limite de 60 dias de inatividade em repositórios públicos. O [histórico de atividade](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/using-the-activity-view-to-see-changes-to-a-repository) registra envios e integrações. A documentação não garante que uma execução semanal sem alteração ou um envio do bot reinicie o prazo da agenda. Priorize manutenção real. A [API de ativação](https://docs.github.com/en/rest/actions/workflows#enable-a-workflow) define o estado como ativo, sem prometer renovar esse prazo.
+
+Uma conferência independente pode consultar o [estado do fluxo](https://docs.github.com/en/rest/actions/workflows#get-a-workflow) e o [histórico filtrado por evento](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow). O exemplo a seguir usa PowerShell e dois GETs públicos. O GitHub recebe o IP da conexão. Nenhum arquivo de trabalho ou segredo participa da consulta.
+
+```powershell
+$fluxo = 'https://api.github.com/repos/Otaviosgit/devnhack-redact/actions/workflows/regras.yml'
+$estado = Invoke-RestMethod -Uri $fluxo -Method Get -MaximumRedirection 0 -ErrorAction Stop
+$agenda = Invoke-RestMethod -Uri "$fluxo/runs?event=schedule&branch=main&per_page=1" -Method Get -MaximumRedirection 0 -ErrorAction Stop
+$ultima = $agenda.workflow_runs | Select-Object -First 1
+[pscustomobject]@{
+    Estado = $estado.state
+    UltimaExecucaoAgendada = $ultima.created_at
+    Resultado = $ultima.conclusion
+    Link = $ultima.html_url
+} | Format-List
+```
+
+O estado `active` indica que o fluxo está habilitado. A data vazia indica que a consulta não encontrou nenhuma execução agendada. Uma execução via `workflow_dispatch` fica fora dessa lista. Examine o resultado, os jobs e a edição do canal. Como rotina sugerida, revise a manutenção se o repositório ficar 45 dias sem mudanças reais e investigue se decorrerem nove dias sem execução semanal. São margens operacionais, não limites definidos pelo GitHub. A consulta não instala um monitor.
+
+Se o estado indicar suspensão por inatividade, confira a causa e use **Actions → Atualizar catálogo YARA-X → Enable workflow** conforme o [guia de reativação](https://docs.github.com/pt/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). Verifique a próxima terça-feira no histórico. Um alerta que dependesse exclusivamente do próprio fluxo deixaria de funcionar junto com ele.
+
+## Etapas do workflow
+
 Cada etapa usa uma máquina limpa.
 
 1. **Validar** consulta [ReversingLabs](FONTES-REGRAS.md), [Bartblaze](BARTBLAZE.md) e [YARA Forge](FORGE.md), valida fontes e restrições de regressão, reproduz a seleção e testa o YARA-X nos três modos com chave efêmera e controles benignos. Uma etiqueta semanal diferente, isoladamente, não gera uma nova cópia. Nenhum segredo de assinatura é entregue a essa etapa.
@@ -52,4 +87,8 @@ node --test regras/canal-teste.mjs
 
 Os testes conferem integridade e compatibilidade do pacote público, troca de versão assinada, chave divergente, repetição, regressão, adulteração, ausência do segredo e estrutura do fluxo. Um ciclo completo gera uma identidade descartável, reproduz os bytes, verifica a assinatura, grava somente na pasta temporária de teste dentro de `.local/` e confirma que uma segunda passagem sem mudança não produz revisão adicional. Uma consulta de validação às fontes públicas também foi feita em ambiente local sem segredo, com a política de arquivos do workflow. Não houve publicação pelo teste.
 
-As rotinas antigas de [manutenção por loopback](YARA-X.md) e o canal público têm saídas diferentes. Não emita revisões concorrentes com a mesma chave e o mesmo número de série. Para interromper a manutenção remota, desative o workflow na aba Actions e remova o segredo se necessário. Para corrigir uma edição publicada, reaproveite os dados revisados em uma edição nova com contador maior. Voltar a um número antigo seria recusado por quem já aceitou a versão posterior.
+Há um único emissor de edições oficiais. Na prévia de desenvolvimento, o antigo comando de [emissão local](YARA-X.md) está desativado. O auxiliar e a [montagem do Pages](PAGES.md) leem os mesmos dois arquivos públicos. Quem executar código de versões antigas deve manter qualquer emissor paralelo desligado. Uma atualização de dados no repositório não implanta a edição web.
+
+Antes de uma ativação remota autorizada, execute a validação manual com as duas opções desmarcadas. O diagnóstico da chave usa uma execução separada com `testar_chave=true` e `publicar=false`. Confira os jobs que realmente rodaram e a ausência de gravação no diagnóstico. Uma marca verde no fluxo, sozinha, não prova que houve emissão. A ausência do segredo no modo normal pode gerar somente um aviso. Para comprovar uma publicação futura, confira as duas saídas no mesmo commit, o número de série e a assinatura e teste o consumo pelo cliente.
+
+Para interromper a manutenção remota, desative o workflow na aba Actions e remova o segredo se necessário. Para corrigir uma edição publicada, reaproveite os dados revisados em uma edição nova com contador maior. Voltar a um número antigo seria recusado por quem já aceitou a versão posterior.

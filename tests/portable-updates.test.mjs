@@ -10,6 +10,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {initialPack,pinnedKey} from '../public/assets/rules/initial.js'
 import {signedBytes} from '../public/core/catalog.js'
+import {appVersion,checkProgress,newerVersion} from '../public/core/channel.js'
 import {makePack,publicText} from '../regras/atualizar.mjs'
 import {launch} from './browser.mjs'
 
@@ -20,6 +21,22 @@ const name='arquivo-pessoal-ficticio-932.txt'
 const content='Exemplo privado 451. '+marker
 const digest=createHash('sha256').update(content).digest('hex')
 const hour=3600000
+
+test('Edição local e canal de regras mantêm versões independentes',()=>{
+  const local=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version
+  assert.equal(appVersion,local)
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8')
+  assert.ok(html.includes('class="mono protection-version">'+local+' · edição local<'))
+  assert.equal(newerVersion('0.7.0'),'')
+  assert.equal(newerVersion('0.8.0'),'')
+  assert.equal(newerVersion(appVersion),'')
+  assert.equal(newerVersion('0.9.1'),'0.9.1')
+  // Uma edição de regras posterior continua válida para a distribuição 0.7.0.
+  const prior={serial:5,issued:'2026-12-28T00:00:00Z'}
+  const next={serial:6,issued:'2026-12-29T00:00:00Z'}
+  assert.doesNotThrow(()=>checkProgress(prior,{...next,appVersion:'0.7.0'}))
+  assert.throws(()=>checkProgress(prior,{...next,appVersion:'0.6.9'}))
+})
 
 function temporaryChannel(t){
   const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'})
@@ -36,8 +53,8 @@ function temporaryChannel(t){
   catalog.rules.push({id,title:'Regra sintética de ensaio',category:'pua',origin:'ReversingLabs',
     path:'ensaio-portatil.yar',author:'Teste local',modified:'',mode:'essential',imports:[],
     source:'rule '+id+' {\n strings:\n  $s = "'+marker+'"\n condition:\n  $s\n}'})
-  const second=signed(makePack(catalog,privateKey,2),'0.7.1')
-  const third=signed({...second,serial:3},'0.7.2')
+  const second=signed(makePack(catalog,privateKey,2),'0.9.1')
+  const third=signed({...second,serial:3},'0.9.2')
   const original=readFileSync(new URL('../Redact.html',import.meta.url),'utf8').replaceAll('\r\n','\n')
   const html=original.replace(JSON.stringify(pinnedKey),()=>JSON.stringify(publicText(privateKey)))
     .replace(JSON.stringify(initialPack),()=>JSON.stringify(first))
@@ -139,7 +156,7 @@ test('Portátil · consentimento, canal assinado, 24 h, adulteração e volta ao
   await page.click('#refreshRules')
   await active(2)
   await check('manifesto','regras')
-  assert.match(await page.innerText('#appUpdate'),/0\.7\.1/)
+  assert.match(await page.innerText('#appUpdate'),/0\.9\.1/)
   assert.equal(await page.getAttribute('#appUpdate','href'),'https://github.com/Otaviosgit/devnhack-redact')
   const checked=await page.innerText('#lastCheck')
   assert.notEqual(checked,'—')
@@ -174,14 +191,14 @@ test('Portátil · consentimento, canal assinado, 24 h, adulteração e volta ao
   await active(2)
   await check('manifesto','regras')
   assert.equal(await page.innerText('#lastCheck'),checked)
-  assert.ok(!(await page.innerText('#appUpdate')).includes('0.7.2'))
+  assert.ok(!(await page.innerText('#appUpdate')).includes('0.9.2'))
 
   serve(third)
   await advance(73)
   await page.reload()
   await active(3)
   await check('manifesto','regras')
-  assert.match(await page.innerText('#appUpdate'),/0\.7\.2/)
+  assert.match(await page.innerText('#appUpdate'),/0\.9\.2/)
   await expand('#transferRules')
   assert.match(await page.innerText('#ruleHistory'),/nº 3/)
   assert.match(await page.innerText('#ruleHistory'),/nº 2/)

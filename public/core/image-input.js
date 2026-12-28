@@ -1,6 +1,6 @@
 import { chunks, readRows } from './png.js'
 
-const MAX_FILE = 40 * 1024 * 1024
+export const imageByteLimit = 40 * 1024 * 1024
 const MAX_PIXELS = 12 * 1024 * 1024
 
 function valid(condition) {
@@ -31,6 +31,7 @@ function dataView(data) {
 function inspectExif(raw, info) {
   info.add('EXIF', 'Dados do arquivo e da captura')
   const data = tag(raw, 0, 6) === 'Exif\0\0' ? raw.subarray(6) : raw
+  if (info.inspectOnly) return info.exif(data)
   const view = dataView(data)
   const order = tag(data, 0, 2)
   const le = order === 'II'
@@ -109,9 +110,15 @@ async function parsePNG(bytes, info) {
       case 'eXIf': inspectExif(data, info); continue
       case 'iTXt': case 'tEXt': case 'zTXt':
         if (tag(data, 0, 17) === 'XML:com.adobe.xmp') info.add('XMP', 'Propriedades incorporadas')
-        else info.add('Texto PNG', 'Campos textuais ou comentários')
+        else {
+          info.add('Texto PNG', 'Campos textuais ou comentários')
+          info.pngText?.(type, data)
+        }
         continue
-      case 'tIME': info.add('Data', 'Data ou hora do arquivo'); continue
+      case 'tIME':
+        info.add('Data', 'Data ou hora do arquivo')
+        info.pngTime?.(data)
+        continue
       case 'pHYs': info.add('Resolução', 'Densidade de pixels'); continue
       case 'iCCP': info.add('ICC', 'Perfil de cor incorporado'); break
       case 'sRGB': case 'gAMA': case 'cHRM':
@@ -124,6 +131,7 @@ async function parsePNG(bytes, info) {
     }
     parts.push(bytes.subarray(start, end))
   }
+  if (info.inspectOnly) return { format: 'PNG', width, height }
   const adam7 = [[0,0,8,8], [4,0,8,8], [0,4,4,8], [2,0,4,4],
     [0,2,2,4], [1,0,2,2], [0,1,1,2]]
   const bits = [1, 0, 3, 1, 2, 0, 4][color] * depth
@@ -148,6 +156,7 @@ function parseJPEG(bytes, info) {
     const id = bytes[pos++]
     if (id === 0xd9) {
       valid(width && scan && pos === bytes.length)
+      if (info.inspectOnly) return { format: 'JPEG', width, height }
       parts.push(bytes.subarray(start, pos))
       return { format: 'JPEG', width, height, blob: new Blob(parts, { type: 'image/jpeg' }) }
     }
@@ -176,7 +185,11 @@ function parseJPEG(bytes, info) {
     } else if (id === 0xe0) {
       if (tag(data, 0, 5) === 'JFIF\0') {
         info.add('JFIF', 'Versão e densidade de pixels')
-        if (data[12] && data[13]) info.add('Miniatura', 'Prévia incorporada')
+        if (info.inspectOnly) info.jfif?.(data)
+        else if (data[12] && data[13]) {
+          if (14 + 3 * data[12] * data[13] <= data.length) info.add('Miniatura', 'Prévia incorporada')
+          else info.warn('A miniatura JFIF declarada está incompleta.')
+        }
       } else info.add('APP0', 'Dados auxiliares do JPEG')
     } else if (id === 0xe1) {
       if (tag(data, 0, 6) === 'Exif\0\0') inspectExif(data, info)
@@ -268,6 +281,7 @@ function parseWebP(bytes, info) {
     parts.push(bytes.subarray(start, pos))
   }
   valid(frame)
+  if (info.inspectOnly) return { format: 'WebP', width, height }
   dataView(head).setUint32(4, parts.reduce((n, part) => n + part.length, -8), true)
   return { format: 'WebP', width, height, blob: new Blob(parts, { type: 'image/webp' }) }
 }
@@ -285,22 +299,25 @@ export function newCanvas(width, height) {
   return canvas
 }
 
+// Compartilha as validações do contêiner. Na ficha, não cria Blobs de saída,
+// não descomprime os pixels do PNG e não chama o decodificador de imagens.
+export function readImageStructure(bytes, info) {
+  if (tag(bytes, 1, 3) === 'PNG') return parsePNG(bytes, info)
+  if (bytes[0] === 255 && bytes[1] === 216) return parseJPEG(bytes, info)
+  if (tag(bytes) === 'RIFF' && tag(bytes, 8) === 'WEBP') return parseWebP(bytes, info)
+  throw new Error('Formato incompatível. Escolha PNG, JPEG ou WebP estático.')
+}
+
 export async function openImage(file) {
   valid(file instanceof Blob && file.size)
-  if (file.size > MAX_FILE) throw new Error('O limite por imagem é 40 MiB.')
+  if (file.size > imageByteLimit) throw new Error('O limite por imagem é 40 MiB.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   const fields = new Map(), warnings = new Set()
   const info = {
     add: (label, detail) => fields.set(label, detail),
     warn: message => warnings.add(message)
   }
-  let parsed
-  if (tag(bytes, 1, 3) === 'PNG') parsed = await parsePNG(bytes, info)
-  else if (bytes[0] === 255 && bytes[1] === 216) parsed = parseJPEG(bytes, info)
-  else if (tag(bytes) === 'RIFF' && tag(bytes, 8) === 'WEBP') parsed = parseWebP(bytes, info)
-  else throw new Error('Formato incompatível. Escolha PNG, JPEG ou WebP estático.')
-
-  const { format, width: w, height: h, blob } = parsed
+  const { format, width: w, height: h, blob } = await readImageStructure(bytes, info)
   const orientation = info.orientation || 1
   const width = orientation < 5 ? w : h
   const height = orientation < 5 ? h : w

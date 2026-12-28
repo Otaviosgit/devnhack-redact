@@ -5,40 +5,18 @@ import {once} from 'node:events'
 import {basename,dirname,extname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdirSync,mkdtempDisposableSync,realpathSync,readdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {assets} from '../resources.mjs'
+import {assets,staticFiles} from '../resources.mjs'
 import {buildStatic,preview} from '../static.mjs'
 import {launch} from './browser.mjs'
+import {channelPaths,firstCheck as checkedAt} from './channel-state.mjs'
 
 const local=fileURLToPath(new URL('../.local',import.meta.url))
 const feed='assets/rules/feed.json'
-const resources=[...assets,'sw.js','LICENSE.txt',feed].sort()
+const pack='assets/rules/regras.json'
+const resources=[...assets,'sw.js','LICENSE.txt',feed,pack].sort()
 const mime={
   '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.svg':'image/svg+xml',
   '.txt':'text/plain', '.woff2':'font/woff2', '.wasm':'application/wasm', '.gz':'application/gzip', '.json':'application/json'
-}
-
-// Uma primeira consulta bem-sucedida armazena apenas o horário de conferência.
-// Não abra o cache antes de ele existir. O teste não deve fabricá-lo.
-async function checkedAt(page,entry){
-  const key='redact-rules-v1:'+encodeURIComponent(new URL(entry).pathname)
-  const address=entry+feed
-  await page.waitForFunction(async({key,address})=>{
-    if(!await caches.has(key))return false
-    return !!await (await caches.open(key)).match(address)
-  },{key,address})
-  const {valid,checked}=await page.evaluate(async({key,address})=>{
-    const cache=await caches.open(key)
-    const keys=await cache.keys()
-    const state=await (await cache.match(address)).json()
-    return {
-      valid:keys.length===1&&keys[0].url===address&&keys[0].method==='GET'&&
-        Object.keys(state).sort().join(',')==='checked,pack,previous'&&state.pack===null&&state.previous===null,
-      checked:state.checked
-    }
-  },{key,address})
-  assert.ok(valid,'Cache técnico com conteúdo fora do esquema de primeira utilização')
-  assert.ok(Number.isSafeInteger(checked)&&checked>0&&checked<=Date.now())
-  return checked
 }
 
 function build(t){
@@ -50,13 +28,20 @@ function build(t){
   return buildStatic(basename(temp.path))
 }
 
-test('Site estático · só os recursos públicos, sem varredor nativo ou dados locais',t=>{
-  const folder=build(t)
+test('Site estático · só os recursos públicos, sem varredor nativo ou dados locais',async t=>{
+  const folder=await build(t)
   const entries=readdirSync(folder,{recursive:true,withFileTypes:true}).filter(row=>row.isFile())
   const names=entries.map(row=>join(row.parentPath,row.name).slice(folder.length+1).replaceAll('\\','/')).sort()
   assert.deepEqual(names,resources)
-  assert.ok(!assets.includes(feed),'O feed não deve fazer parte do cache inicial')
-  assert.deepEqual(readFileSync(join(folder,feed)),readFileSync(new URL('../public/'+feed,import.meta.url)))
+  assert.deepEqual([...staticFiles].sort(),resources)
+  assert.ok(!assets.includes(feed)&&!assets.includes(pack),'O canal não deve fazer parte do cache inicial')
+  assert.ok(readFileSync(join(folder,feed)).length<=4096)
+  for(const [name,src] of [[feed,'canal/manifest.json'],[pack,'canal/regras.json']]){
+    assert.ok(readFileSync(join(folder,name)).equals(readFileSync(new URL('../'+src,import.meta.url))),name)
+  }
+  for(const name of assets.filter(name=>name.endsWith('.txt'))){
+    assert.ok(readFileSync(join(folder,name)).equals(readFileSync(new URL('../public/'+name,import.meta.url))),name)
+  }
   assert.deepEqual(readFileSync(join(folder,'LICENSE.txt')),readFileSync(new URL('../LICENSE',import.meta.url)))
   assert.ok(!names.some(path=>/^(?:\.local|local|proximas|iniciador|tests)\/|\.exe$|\.cvd$|\.mjs$/i.test(path)))
   const html=readFileSync(join(folder,'index.html'),'utf8')
@@ -66,17 +51,19 @@ test('Site estático · só os recursos públicos, sem varredor nativo ou dados 
   assert.doesNotMatch(html,/['"]unsafe-eval['"]/)
   const worker=readFileSync(join(folder,'sw.js'),'utf8')
   assert.match(worker,/^const VERSION="[a-f0-9]{20}", FILES=/)
-  assert.equal(buildStatic(basename(folder)),folder)
+  const original=names.map(name=>readFileSync(join(folder,name)))
+  assert.equal(await buildStatic(basename(folder)),folder)
+  names.forEach((name,i)=>assert.ok(readFileSync(join(folder,name)).equals(original[i]),name))
   assert.equal(readFileSync(join(folder,'sw.js'),'utf8'),worker)
   const other=join(folder,'item-ficticio.txt')
   writeFileSync(other,'Preservar',{flag:'wx'})
-  assert.throws(()=>buildStatic(basename(folder)),/itens inesperados/)
+  await assert.rejects(()=>buildStatic(basename(folder)),/itens inesperados/)
   assert.equal(readFileSync(other,'utf8'),'Preservar')
-  assert.throws(()=>buildStatic('../teste'),/Destino/)
+  await assert.rejects(()=>buildStatic('../teste'),/Destino/)
 })
 
 test('Prévia web · somente loopback e recursos públicos, sem API de leitura ou envio',async t=>{
-  const server=preview(build(t),0)
+  const server=preview(await build(t),0)
   await once(server,'listening')
   t.after(()=>server.close())
   assert.equal(server.address().address,'127.0.0.1')
@@ -91,6 +78,10 @@ test('Prévia web · somente loopback e recursos públicos, sem API de leitura o
   assert.match(response.headers.get('content-type'),/^application\/json\b/)
   assert.equal(response.headers.get('set-cookie'),null)
   assert.equal((await fetch(origin+'/'+feed+'?teste')).status,404)
+  const body=await fetch(origin+'/'+pack)
+  assert.match(body.headers.get('content-type'),/^application\/json\b/)
+  assert.ok(Buffer.from(await body.arrayBuffer()).equals(readFileSync(new URL('../canal/regras.json',import.meta.url))))
+  assert.equal((await fetch(origin+'/canal/regras.json')).status,404)
   assert.equal((await fetch(origin+'/'+feed,{method:'POST'})).status,403)
   assert.equal((await fetch(origin,{method:'POST'})).status,403)
   const browser=await launch()
@@ -110,8 +101,8 @@ test('Prévia web · somente loopback e recursos públicos, sem API de leitura o
 })
 
 test('Site estático · YARA-X no celular emulado após desligar o servidor, na raiz e em subpasta',async t=>{
-  const folder=build(t)
-  const prefixes=['/apps/redact/','/']
+  const folder=await build(t)
+  const prefixes=['/devnhack-redact/','/']
   const issues=[],consulted=[]
   const server=createServer((req,res)=>{
     const base=prefixes.find(prefix=>req.url.startsWith(prefix))
@@ -121,8 +112,8 @@ test('Site estático · YARA-X no celular emulado após desligar o servidor, na 
       res.writeHead(404).end()
       return
     }
-    if(name===feed){
-      consulted.push(base)
+    if(name===feed||name===pack){
+      consulted.push(base+name)
       if(req.headers.cookie||req.headers.authorization||req.headers.referer||req.headers['content-length']||req.headers['transfer-encoding']){
         issues.push('Consulta de regras com corpo, credenciais ou referência de navegação')
       }
@@ -176,7 +167,7 @@ test('Site estático · YARA-X no celular emulado após desligar o servidor, na 
   })
   // Ative a raiz primeiro para comprovar que uma segunda instalação
   // controla sua própria rota mesmo com outro worker ativo na origem.
-  for(const base of ['/','/apps/redact/']){
+  for(const base of ['/','/devnhack-redact/']){
     const entry=origin+base
     await page.goto(entry+(base==='/'?'':'index.html')+'#downloads')
     await page.waitForSelector('#pickDownload')
@@ -184,7 +175,7 @@ test('Site estático · YARA-X no celular emulado após desligar o servidor, na 
     assert.ok(await page.locator('#clamSettings').isHidden())
     checked.set(base,await checkedAt(page,entry))
   }
-  assert.deepEqual(consulted,['/','/apps/redact/'])
+  assert.deepEqual(consulted,['/','/devnhack-redact/'].flatMap(base=>channelPaths.map(name=>base+name)))
   const expected=prefixes.flatMap(base=>[
     assets.map(file=>origin+base+(file==='index.html'?'':file)).sort(),[origin+base+feed]
   ]).sort()
@@ -219,4 +210,51 @@ test('Site estático · YARA-X no celular emulado após desligar o servidor, na 
     assert.deepEqual(await page.evaluate(async()=>[localStorage.length,sessionStorage.length,(await indexedDB.databases()).length,document.cookie]),[0,0,0,''])
   }
   assert.deepEqual(issues,[])
+})
+
+test('Pages · CSP no HTML, modo estrito persistente e isolamento do auxiliar de desktop',async t=>{
+  const server=preview(await build(t),0,true)
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const prefix='/devnhack-redact/'
+  const origin='http://127.0.0.1:'+server.address().port
+  const entry=origin+prefix
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({locale:'pt-BR',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const requests=[]
+  server.on('request',req=>requests.push(req.url))
+  const response=await page.goto(entry+'#downloads')
+  assert.equal(response.headers()['content-security-policy'],undefined)
+  assert.equal(await page.getAttribute('meta[name=referrer]','content'),'no-referrer')
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await checkedAt(page,entry)
+  await page.waitForSelector('#refreshRules:enabled')
+  assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),entry+'sw.js')
+  // A página nem sequer pode consultar a própria origem diretamente.
+  const directive=await page.evaluate(async()=>{
+    const event=new Promise(resolve=>addEventListener('securitypolicyviolation',e=>resolve(e.effectiveDirective),{once:true}))
+    try{await fetch('./tentativa-de-conexao');return 'conexão permitida'}catch{return event}
+  })
+  assert.equal(directive,'connect-src')
+  assert.ok(!requests.includes(prefix+'tentativa-de-conexao'))
+  assert.ok(await page.isHidden('#clamControl'))
+  assert.match(await page.textContent('#networkInfo'),/navegador ainda pode acessar o servidor/)
+  await page.locator('#updateSettings > summary').tap()
+  await page.locator('#strictRules').tap()
+  await page.waitForSelector('#strictRules[aria-pressed=true]')
+  await page.clock.setFixedTime(new Date(Date.now()+25*3600000))
+  requests.length=0
+  await page.reload()
+  await page.locator('#updateSettings > summary').tap()
+  await page.waitForSelector('#strictRules[aria-pressed=true]')
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await page.locator('#yaraDemo').tap()
+  await page.waitForSelector('#yaraResult[data-state=complete]')
+  assert.match(await page.innerText('#alerts'),/Perfil com gerenciamento/)
+  assert.equal(await page.isVisible('#refreshRules'),false)
+  assert.deepEqual(requests.filter(path=>path!==prefix+'sw.js'),[])
+  for(const name of ['','local/scan','canal/manifest.json','devnhack-redact/local/status','devnhack-redact/'+feed+'?teste']){
+    assert.equal((await fetch(origin+'/'+name)).status,404)
+  }
 })
