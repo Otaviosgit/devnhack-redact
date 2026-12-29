@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a09">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="description" content="Proteja imagens, textos e logs. Verifique indícios de risco em arquivos e links no próprio navegador.">
+  <meta name="description" content="Revise dados privados e proteja cópias de imagens, documentos, mídia e textos. Verifique indícios de risco em arquivos e links no próprio navegador.">
   <title>Redact &amp; Check · DevnHack</title>
   <link rel="icon" href="marca.svg">
   <link rel="stylesheet" href="fonts.css">
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="photo.css">
   <link rel="stylesheet" href="domain.css">
   <link rel="stylesheet" href="link-safety.css">
+  <link rel="stylesheet" href="workspace.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -22,12 +23,8 @@
   <header>
     <div class="brand"><img src="marca.svg" alt="" width="38" height="26"><div>Redact <span>&amp; Check</span><small>DevnHack</small></div></div>
     <nav aria-label="Área de trabalho">
-      <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Proteger<span class="nav-extra"> imagem</span></button>
-      <button data-mode="text"><i data-icon="code-xml"></i>Texto<span class="nav-extra"> e código</span></button>
-      <button data-mode="batch"><i data-icon="layers"></i>Lote</button>
-      <button data-mode="downloads"><i data-icon="file-search"></i>Verificar arquivo</button>
-      <button id="navLink" aria-pressed="false"><i data-icon="globe"></i>Verificar link</button>
-      <button id="compareCopies" aria-haspopup="dialog"><i data-icon="scan-eye"></i>Conferir a cópia</button>
+      <button data-mode="image" aria-pressed="true"><i data-icon="shield-check"></i>Proteger arquivo</button>
+      <button data-mode="downloads" aria-pressed="false"><i data-icon="file-search"></i>Verificar arquivo</button>
     </nav>
     <div class="utilities">
       <button id="privacy" aria-label="Privacidade e uso offline"><i data-icon="shield-check"></i>Análise local</button>
@@ -38,6 +35,22 @@
     </div>
   </header>
   <main id="main" tabindex="-1">
+    <div class="categories">
+      <div class="families" role="group" aria-label="Categoria do arquivo">
+        <button data-family="images" aria-pressed="true"><i data-icon="image"></i>Imagens</button>
+        <button data-family="video" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>Vídeos</button>
+        <button data-family="documents" aria-pressed="false"><i data-icon="file-text"></i>Documentos</button>
+        <button data-family="audio" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-16v20m5-14v8m4-6v4"/></svg>Áudios</button>
+        <button data-family="text" data-mode="text" aria-pressed="false"><i data-icon="code-xml"></i>Texto e código</button>
+        <button data-family="other" aria-pressed="false"><i data-icon="files"></i>Outros<span> arquivos</span></button>
+      </div>
+      <div class="shortcuts" role="group" aria-label="Mais ferramentas">
+        <button data-mode="batch" aria-pressed="false"><i data-icon="layers"></i>Lote</button>
+        <button id="compareCopies" aria-haspopup="dialog" title="Comparar o original e uma cópia já salva"><i data-icon="scan-eye"></i>Conferir a cópia</button>
+        <button id="navLink" aria-pressed="false"><i data-icon="globe"></i>Verificar link</button>
+      </div>
+    </div>
+    <section id="localReading" role="status" hidden><span>Inspecionando no dispositivo…</span><button class="btn small" id="stopReading">Cancelar</button></section>
     <section class="bar" aria-label="Arquivo e ações">
       <button class="btn open" id="open"><i data-icon="folder-open"></i><span>Abrir arquivo</span></button>
       <button class="btn" id="backBatch" hidden><i data-icon="layers"></i>Voltar ao lote</button>
@@ -53,6 +66,7 @@
       <button class="ib" id="clear" title="Limpar sessão" aria-label="Limpar sessão"><i data-icon="trash-2"></i></button>
       <button class="btn primary" id="verify" disabled><i data-icon="download"></i><span>Verificar e exportar</span></button>
     </section>
+    <section id="fileDesk" aria-label="Proteção do arquivo" hidden></section>
     <section id="downloads" aria-labelledby="downloadTitle" hidden>
       <div class="inspect-wrap">
         <div class="inspect-head">
@@ -65,10 +79,11 @@
             <button id="byLink" aria-pressed="false"><i data-icon="globe"></i>Link</button>
           </div>
         </div>
-        <input type="file" id="candidate" hidden>
+        <input type="file" id="candidate" multiple hidden>
         <input type="file" id="indicators" accept=".txt,.sha256,text/plain" hidden>
         <div class="inspect-grid">
           <div class="inspect-main">
+            <div id="scanQueue" hidden></div>
             <section id="readingGap" class="inspect-box" aria-labelledby="gapTitle" hidden>
               <h2 id="gapTitle" tabindex="-1">Leitura interrompida</h2>
               <p id="gapReason"></p>
@@ -91,8 +106,12 @@
               </div>
               <div id="fileEntry">
                 <span class="engine-label"><i data-icon="scan-line"></i>YARA-X · WebAssembly</span>
-                <h2>Verificar arquivo</h2>
-                <p>Procure sinais de risco no próprio navegador, sem executar o arquivo nem enviá-lo à internet.</p>
+                <h2 id="checkCategory">Verificar arquivo</h2>
+                <p id="checkPrompt">Arraste ou escolha até 20 arquivos. Procure sinais de risco sem executar o conteúdo nem enviá-lo à internet.</p>
+                <div id="codeEntry" hidden>
+                  <textarea id="checkText" rows="4" placeholder="Cole aqui texto, código ou um log" aria-label="Texto para verificar" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+                  <button class="btn" id="checkPasted">Verificar texto</button>
+                </div>
                 <button class="btn primary" id="pickDownload"><i data-icon="folder-open"></i>Escolher arquivo</button>
                 <span class="mono" id="fileCapacity"></span>
               </div>
@@ -140,6 +159,9 @@
                 <h3 id="shareTitle" tabindex="-1"><i data-icon="eye-off"></i>Antes de compartilhar</h3>
                 <p id="shareAdvice"></p>
                 <button class="btn" id="editPhoto" hidden><i data-icon="image"></i>Proteger uma cópia</button>
+                <button class="btn" id="protectFile" hidden><i data-icon="shield-check"></i>Proteger uma cópia</button>
+                <button class="btn" id="passivePreview" aria-expanded="false" aria-controls="previewContent" hidden>Mostrar prévia</button>
+                <div id="previewContent" hidden></div>
                 <div id="photoCard"></div>
               </section>
               <section id="yaraResult" aria-labelledby="yaraTitle" hidden>
@@ -303,7 +325,7 @@
         <div id="blank" hidden>
           <i data-icon="images"></i>
           <h1>Abra uma imagem</h1>
-          <p>Arraste, cole ou escolha um arquivo PNG, JPEG ou WebP.</p>
+          <p>Arraste um arquivo ou cole uma imagem. Edite PNG, JPEG e WebP estáticos ou inspecione outros formatos.</p>
           <button id="choose" class="btn primary">Escolher imagem</button>
           <button id="demo" class="link">Usar exemplo fictício</button>
         </div>
@@ -325,7 +347,7 @@
         <div id="context" class="float" hidden></div>
         <div class="status">
           <span id="dimensions"></span>
-          <span class="desktop" id="hint">Arraste uma imagem ou cole com <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
+          <span class="desktop" id="hint">Arraste um arquivo ou cole com <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
           <button class="mobile link" id="mobileDemo">Exemplo</button>
         </div>
       </section>
@@ -364,8 +386,8 @@
       </aside>
     </div>
     <section id="batch" hidden>
-      <div class="batch-heading"><h1>Processar em lote</h1><p>Revise cada arquivo e salve as cópias verificadas em um ZIP.</p></div>
-      <button id="addBatch" class="drop"><i data-icon="files"></i><strong>Escolher arquivos</strong><span>Imagens, textos, códigos ou logs · até 20 arquivos</span></button>
+      <div class="batch-heading"><h1>Processar em lote</h1><p>Revise cada arquivo e salve as cópias verificadas em um ZIP. Retire do lote os itens que permitem apenas inspeção.</p></div>
+      <button id="addBatch" class="drop"><i data-icon="files"></i><strong>Escolher arquivos</strong><span>Até 20 arquivos · uma cópia por item compatível</span></button>
       <div id="queue"></div>
     </section>
   </main>

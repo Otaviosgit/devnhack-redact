@@ -2,6 +2,7 @@
 // Mantenha as verificações de privacidade nos dois casos.
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {initialPack} from '../public/assets/rules/initial.js'
 const manifest=JSON.parse(readFileSync(new URL('../canal/manifest.json',import.meta.url)))
@@ -13,14 +14,15 @@ export const channelPaths=['assets/rules/feed.json',...(changed?['assets/rules/r
 export async function firstCheck(page,entry){
   const key='redact-rules-v1:'+encodeURIComponent(new URL(entry).pathname)
   const address=new URL(channelPaths[0],entry).href
-  await page.waitForFunction(async({key,address})=>{
-    if(!await caches.has(key))return false
-    return !!await (await caches.open(key)).match(address)
-  },{key,address},{timeout:75000})
-  const result=await page.evaluate(async({key,address,changed})=>{
+  // Uma edição nova passa pelo ensaio Wasm antes da gravação. Aguarde a
+  // resposta concreta e verifique os mesmos bytes, sem criar o cache no teste.
+  const snapshot=()=>page.evaluate(async({key,address,changed})=>{
+    if(!await caches.has(key))return null
     const cache=await caches.open(key)
+    const response=await cache.match(address)
+    if(!response)return null
     const keys=await cache.keys()
-    const state=await (await cache.match(address)).json()
+    const state=await response.json()
     const fields=changed?'checked,history,pack,previous':'checked,pack,previous'
     const bytes=new TextEncoder().encode(JSON.stringify(state.pack))
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
@@ -34,6 +36,13 @@ export async function firstCheck(page,entry){
       checked:state.checked
     }
   },{key,address,changed})
+  const deadline=performance.now()+75000
+  let result=await snapshot()
+  while(!result&&performance.now()<deadline){
+    await delay(100)
+    result=await snapshot()
+  }
+  assert.ok(result,'A primeira consulta não gravou o cache técnico em 75 segundos')
   assert.ok(result.valid&&result.hash===hash,'Cache técnico fora do esquema da primeira consulta')
   assert.ok(Number.isSafeInteger(result.checked)&&result.checked>0&&result.checked<=Date.now())
   return result.checked

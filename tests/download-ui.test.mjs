@@ -112,7 +112,7 @@ test('SHA-256 independente, comparação e remoção inclusive em campos ocultos
   await page.locator('#pickDownload').click()
   const chooser = await choosing
   assert.equal(await chooser.element().getAttribute('id'), 'candidate')
-  assert.equal(chooser.isMultiple(), false)
+  assert.equal(chooser.isMultiple(), true, 'Verificação permite também a escolha em lote')
   await chooser.setFiles(sample)
   await report(page, 'Resultado inconclusivo')
   assert.equal(await page.locator('#digest').innerText(), digest)

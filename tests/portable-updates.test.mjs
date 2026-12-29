@@ -77,7 +77,15 @@ function temporaryChannel(t){
   t.after(()=>temp.remove())
   const file=join(temp.path,'Redact.html')
   writeFileSync(file,html.replace(/script-src 'sha256-[\w+/=]+'/, "script-src 'sha256-"+hash+"'"),{flag:'wx'})
-  return {url:pathToFileURL(file).href+'#downloads',first,second,third}
+  // Use o seletor nativo para os pacotes grandes. Transferir vários MiB
+  // como base64 pelo script injetado pode falhar antes de chegar ao Redact.
+  let counter=0
+  function packageFile(pack){
+    const path=join(temp.path,'ensaio-'+(++counter)+'.json')
+    writeFileSync(path,JSON.stringify(pack),{flag:'wx'})
+    return path
+  }
+  return {url:pathToFileURL(file).href+'#downloads',first,second,third,packageFile}
 }
 
 async function isolated(t,url,{blockDatabase=false}={}){
@@ -224,13 +232,13 @@ test('Portátil · consentimento, canal assinado, 24 h, adulteração e volta ao
 })
 
 test('Portátil · importa e exporta só a base assinada no modo offline estrito',{timeout:120000},async t=>{
-  const {url,first,second}=temporaryChannel(t)
+  const {url,first,second,packageFile}=temporaryChannel(t)
   const {page,active,expand,choose,check,advance}=await isolated(t,url)
   await choose('#strictRules')
   await expand('#transferRules')
   const offer=async pack=>{
     const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.click('#pickRules')])
-    await picker.setFiles({name:'ensaio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))})
+    await picker.setFiles(packageFile(pack))
   }
   // A assinatura é válida, porém não cobre dados arbitrários externos ao esquema.
   await offer({...second,downloadUrl:'https://origem.invalid/base'})
@@ -258,11 +266,11 @@ test('Portátil · importa e exporta só a base assinada no modo offline estrito
 })
 
 test('Portátil · IndexedDB bloqueado mantém a atualização só na aba e exibe aviso',{timeout:120000},async t=>{
-  const {url,second}=temporaryChannel(t)
+  const {url,second,packageFile}=temporaryChannel(t)
   const {page,active,expand,choose,check}=await isolated(t,url,{blockDatabase:true})
   await choose('#strictRules')
   await expand('#transferRules')
-  await page.setInputFiles('#importRules',{name:'base.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(second))})
+  await page.setInputFiles('#importRules',packageFile(second))
   await active(2)
   await page.waitForSelector('#updateStorage')
   await page.reload()

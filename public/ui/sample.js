@@ -1,3 +1,5 @@
+import {imageFields} from '../core/image-fields.js'
+import {pixelReview,canvasSample} from '../core/pixel-review.js'
 // Cartão fictício. O relevo e o retrato são desenhados aqui, sem imagens externas.
 import {icon} from './icons.js'
 import {openImage} from '../core/image.js'
@@ -144,7 +146,7 @@ export async function sample(){
   const input=new File([png.slice(0,33),author,date,png.slice(33)],'exemplo.png',{type:'image/png'})
   const opened=await openImage(input)
   canvas.width=canvas.height=0
-  return {...opened,findings,photo:await inspectPhoto(input)}
+  return {...opened,findings,photo:await inspectPhoto(input),fields:imageFields(new Uint8Array(await input.arrayBuffer())).fields,pixelFacts:[pixelReview(canvasSample(opened.canvas))]}
 }
 export const sampleText=[
   '# Registro fictício de acesso',

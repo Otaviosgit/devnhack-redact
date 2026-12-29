@@ -1,3 +1,7 @@
+import {openImage} from '../core/image-input.js'
+import {detectText,sanitizeText} from '../core/text.js'
+import {categories} from './privacy-desk.js'
+import {categoryFor,inspectPrivacy,mergeFields,textFacts} from '../core/privacy.js'
 import {inspectSheet,attachSheet,checkEmbedded} from '../core/file-sheet.js'
 import {renderSheet} from './file-sheet.js'
 import {inspectDownload,readBlocklist,compareDigest} from '../core/download.js'
@@ -44,13 +48,13 @@ function row(glyph,title,detail,level=''){
   return line
 }
 
-export function downloadDesk({notify,clearSession,modal,editPhoto}){
+export function downloadDesk({notify,clearSession,modal,editPhoto,editFile,showFamily}){
   const get=id=>document.getElementById(id)
   const write=(id,value)=>{get(id).textContent=value}
   const show=(id,visible)=>get(id).toggleAttribute('hidden',!visible)
   const startId=()=>link?'candidateLink':'pickDownload'
   let link=false, report=null, lastDecision=null, scan=null, match=null, example=false
-  let list=null, listVersion=0, photoFile=null
+  let list=null, listVersion=0, photoFile=null, heldFile=null, family=''
   const clam=antivirusPanel(()=>{updateRisk();guide()})
   const control=protection({modal,busy:()=>!!scan})
   const safety=linkUpdates(control)
@@ -160,6 +164,10 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     get('downloadReport').classList.toggle('privacy-first',priority)
     get('shareTitle').lastChild.textContent=priority&&report.photo?.fields.gps==='read'?'Localização gravada na foto':'Antes de compartilhar'
     show('editPhoto',!!decision.canEdit&&!!photoFile)
+    const previewable=!!heldFile&&risk!=='danger'&&(decision.canEdit||!!report.sheet?.text)
+    show('passivePreview',previewable)
+    if(!previewable)hidePreview()
+    show('protectFile',!!heldFile&&!photoFile&&risk!=='danger'&&!!(report.sheet?.text||report.sheet?.fields.some(f=>f.removable)))
     get('alerts').replaceChildren(...issues.map(f=>row(f.level==='danger'?'circle-x':'circle-alert',f.title,reason.includes(f.detail)?null:f.detail,f.level)))
     get('checked').replaceChildren(node('h3','O que foi verificado'),...checks.map(s=>row('check',s)))
     get('omitted').replaceChildren(node('h3','Limites desta análise'),...limits.map(f=>row('info',f.title,f.detail)))
@@ -202,7 +210,48 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
       top.scrollIntoView({block:'start'})
     }
   }
+  let previewId=0
+  function hidePreview(){
+    previewId++
+    show('previewContent',false)
+    get('previewContent').replaceChildren()
+    write('passivePreview','Mostrar prévia')
+    get('passivePreview').setAttribute('aria-expanded','false')
+  }
+  get('passivePreview').onclick=async()=>{
+    if(!get('previewContent').hidden)return hidePreview()
+    const file=heldFile,box=get('previewContent'),id=++previewId
+    if(!file||get('passivePreview').hidden)return
+    show('previewContent',true)
+    get('passivePreview').setAttribute('aria-expanded','true')
+    write('passivePreview','Ocultar prévia')
+    box.replaceChildren(node('p','Preparando uma prévia local…'))
+    try{
+      if(photoFile){
+        const {canvas,width,height}=await openImage(file)
+        try{
+          if(id!==previewId)return
+          const thumb=node('canvas','')
+          const scale=Math.min(1,1024/Math.max(width,height))
+          thumb.width=Math.max(1,Math.round(width*scale))
+          thumb.height=Math.max(1,Math.round(height*scale))
+          thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height)
+          thumb.setAttribute('aria-label','Prévia dos pixels da foto original')
+          box.replaceChildren(node('p','Original · confira rostos, placas, nomes, códigos e reflexos.'),thumb)
+        }finally{canvas.width=canvas.height=0}
+      }else if(report.sheet.text){
+        const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+        if(id!==previewId)return
+        const masked=sanitizeText(raw,detectText(raw))
+        const preview=node('pre',masked.slice(0,4096).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'[CONTROLE]'))
+        preview.tabIndex=0
+        box.replaceChildren(node('p','Trecho em texto simples · até 4.096 caracteres. Ocultei os padrões reconhecidos. Outros dados pessoais podem aparecer.'),preview)
+      }
+    }catch{if(id===previewId)box.replaceChildren(node('p','Prévia indisponível. Nenhuma conclusão sobre o conteúdo visível.'))}
+  }
   function discard(){
+    hidePreview()
+    show('passivePreview',false)
     clam.reset()
     const cancelled=scan
     scan?.abort()
@@ -210,12 +259,18 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     if(cancelled)control.paint()
     delete get('verdictBox').dataset.risk
     get('shareReview').classList.remove('sensitive')
+    get('downloadReport').classList.remove('privacy-first')
+    get('shareTitle').lastChild.textContent='Antes de compartilhar'
     for(const id of ['match','scopeLabel'])get(id).classList.remove('danger','warning')
     write('verdictIcon','')
     bankNote()
     write('linkRating','')
     show('linkRating',false)
-    photoFile=match=report=lastDecision=null
+    heldFile=photoFile=match=report=lastDecision=null
+    get('scanQueue').replaceChildren()
+    show('scanQueue',false)
+    show('protectFile',false)
+    get('checkText').value=''
     get('caseSheet').replaceChildren()
     get('technical').open=get('easyExplanation').open=false
     write('easyText','')
@@ -255,25 +310,98 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   function syncTabs(){
     const active=!get('downloads').hidden
     get('navLink').setAttribute('aria-pressed',active&&link)
-    document.querySelector('[data-mode="downloads"]').setAttribute('aria-pressed',active&&!link)
+    document.querySelector('[data-mode="downloads"]').setAttribute('aria-pressed',active)
+    if(active)showFamily(link?'':family)
   }
   function activate(useLink){
     if(link!==useLink)switchEntry(useLink)
     else syncTabs()
     if(useLink&&!report)get('candidateLink').focus({preventScroll:true})
   }
+  function describeCategory(key){
+    family=key
+    if(!get('downloads').hidden)showFamily(key)
+    const group=categories[key]
+    write('checkCategory',group?'Verificar '+group[0].toLowerCase():'Verificar arquivo')
+    write('checkPrompt',group?group[2]+' '+group[1]+'. Até 20 arquivos por vez.':'Arraste ou escolha até 20 arquivos. Procure sinais de risco sem executar o conteúdo nem enviá-lo à internet.')
+    show('codeEntry',key==='text')
+  }
+  function category(key){
+    switchEntry(false)
+    describeCategory(key)
+    if(key==='text')get('checkText').focus()
+  }
   function forget(){
     discard()
+    showFamily(link?'':family)
     get(startId()).focus()
   }
   function choose(){
     if(link)switchEntry(false)
     get('candidate').click()
   }
+  async function inspectOne(file,controller,catalog){
+    const {signal}=controller
+    const progress=(stage,fraction)=>{if(scan===controller)control.progress(file,stage,fraction)}
+    const result=await inspectDownload(file,{signal,limit:control.limit,
+      desktop:clamSupported,progress,scanRules:(bytes,{signal})=>scanYara(bytes,{signal,catalog,onProgress:progress})})
+    signal.throwIfAborted()
+    result.issued=catalog?.pack.issued
+    result.scannedAt=Date.now()
+    if(['Imagem PNG','Imagem JPEG','Imagem WebP'].includes(result.type)){
+      const dates={}
+      try{
+        result.photo=await inspectPhoto(file,{signal,timestamp:(key,value)=>{dates[key]=value}})
+        if(!result.photo?.partial)result.dates=dates
+      }catch{}
+      result.photoFailed=!result.photo
+    }
+    signal.throwIfAborted()
+    result.modified=file.lastModified
+    const sheet=await inspectSheet(file,result,{signal})
+    if(result.yara?.state!=='large'){
+      mergeFields(sheet,await inspectPrivacy(file,{signal,validPng:!!result.photo?.width}))
+      mergeFields(sheet,await textFacts(file,signal))
+    }
+    signal.throwIfAborted()
+    checkEmbedded(sheet,safety.check)
+    attachSheet(result,sheet,file)
+    return result
+  }
+  function present(entries,index){
+    const {file,result,error}=entries[index]
+    if(error)interrupted(error)
+    else{
+      heldFile=file
+      if(result.photo&&file.size<=imageByteLimit)photoFile=file
+      checkEmbedded(result.sheet,safety.check)
+      describeCategory(categoryFor(file,result.sheet.format||result.type))
+      display(result)
+      clam.attach(file,result.hash)
+    }
+    if(entries.length===1)return
+    const queue=get('scanQueue')
+    queue.replaceChildren(node('strong','Verificação em lote · '+entries.length+' itens'))
+    for(const [i,entry] of entries.entries()){
+      const item=entry.result
+      const summary=item?assessFile(item,{listed:list?.has(item.hash)}):null
+      const b=node('button',String(i+1).padStart(2,'0')+' · '+(item?item.type+' · '+summary.verdict:'Leitura interrompida'))
+      b.setAttribute('aria-pressed',String(i===index))
+      if(summary?.risk==='danger')b.className='danger'
+      b.onclick=()=>{
+        if(index===i)return
+        discard()
+        present(entries,i)
+      }
+      queue.append(b)
+    }
+    show('scanQueue',true)
+    queue.scrollIntoView({block:'start'})
+  }
   async function receive(files,demo=false){
     switchEntry(false)
-    if(demo!=='foto'&&files.length!==1){
-      write('inspectStatus','Escolha um arquivo por vez. Nenhum arquivo foi analisado.')
+    if(demo!=='foto'&&(!files.length||files.length>20)){
+      write('inspectStatus','Escolha de 1 a 20 arquivos. Nenhum arquivo foi analisado.')
       return
     }
     example=demo
@@ -289,33 +417,20 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
       if(demo==='foto')files=[await photoSample()]
       const catalog=await control.ready()
       if(scan!==controller)return
-      const progress=(stage,fraction)=>{if(scan===controller)control.progress(files[0],stage,fraction)}
-      const result=await inspectDownload(files[0],{signal:controller.signal,limit:control.limit,
-        desktop:clamSupported,progress,scanRules:(bytes,{signal})=>scanYara(bytes,{signal,catalog,onProgress:progress})})
-      if(scan!==controller)return
-      result.issued=catalog?.pack.issued
-      result.scannedAt=Date.now()
-      if(['Imagem PNG','Imagem JPEG','Imagem WebP'].includes(result.type)){
-        const dates={}
-        try{
-          result.photo=await inspectPhoto(files[0],{signal:controller.signal,timestamp:(key,value)=>{dates[key]=value}})
-          if(!result.photo?.partial)result.dates=dates
-        }catch{}
-        result.photoFailed=!result.photo
+      const entries=[]
+      for(const [index,file] of files.entries()){
+        if(files.length>1)write('inspectStatus','Verificando arquivo '+(index+1)+' de '+files.length+'…')
+        try{entries.push({file,result:await inspectOne(file,controller,catalog)})}
+        catch(e){
+          if(scan!==controller)return
+          const error=e.constructor===Error&&/^(Limite de |Arquivo vazio |Leitura (incompleta|interrompida))/.test(e.message)?e.message:'Não foi possível concluir a leitura do arquivo.'
+          entries.push({error})
+        }
+        if(scan!==controller)return
       }
-      if(scan!==controller)return
-      result.modified=files[0].lastModified
-      const sheet=await inspectSheet(files[0],result,{signal:controller.signal})
-      if(scan===controller){
-        checkEmbedded(sheet,safety.check)
-        attachSheet(result,sheet,files[0])
-        if(result.photo&&files[0].size<=imageByteLimit)photoFile=files[0]
-        display(result)
-        clam.attach(files[0],result.hash)
-      }
-    }catch(e){
-      if(scan!==controller)return
-      interrupted(e.constructor===Error&&/^(Limite de |Arquivo vazio |Leitura (incompleta|interrompida))/.test(e.message)?e.message:'Não foi possível concluir a leitura do arquivo.')
+      present(entries,0)
+    }catch{
+      if(scan===controller)interrupted('Não foi possível concluir a leitura do arquivo.')
     }finally{
       if(scan===controller)scan=null
       control.paint()
@@ -383,7 +498,7 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     control.reset()
     get('ruleInfo').open=false
     clearList()
-    switchEntry(false)
+    category('')
     get('listDetails').open=get('avDetails').open=false
     get('downloads').scrollTop=0
   }
@@ -391,6 +506,16 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   get('byLink').onclick=()=>{if(!link)switchEntry(true)}
   get('candidate').onchange=e=>{if(e.target.files.length)receive([...e.target.files])}
   get('pickDownload').onclick=choose
+  get('checkPasted').onclick=()=>{
+    const value=get('checkText').value
+    if(!value)return notify('Cole um texto para verificar.')
+    if(value.length>250000)return notify('Divida o texto em trechos de até 250 mil caracteres.')
+    receive([new File([value],'texto.txt',{type:'text/plain'})])
+  }
+  get('protectFile').onclick=()=>{
+    const file=heldFile
+    if(file&&!get('protectFile').hidden)editFile(file,()=>file===heldFile&&!get('protectFile').hidden)
+  }
   get('cancelDownload').onclick=()=>interrupted('Análise cancelada.')
   get('consultDomain').onclick=()=>{
     get('consultDomain').focus({preventScroll:true})
@@ -439,5 +564,9 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   get('indicators').onchange=e=>{if(e.target.files.length)loadList(e.target.files[0])}
   get('clearList').onclick=clearList
   reset()
-  return {activate,choose,receive,reset,leave:()=>{syncTabs();if(scan||report||!get('readingGap').hidden||get('candidateLink').value)discard()}}
+  return {activate,choose,receive,reset,category,leave:()=>{
+    syncTabs()
+    if(scan||report||!get('readingGap').hidden||get('candidateLink').value||get('checkText').value)discard()
+    if(family)describeCategory('')
+  }}
 }

@@ -1,6 +1,7 @@
 const origins={read:'Lido',declared:'Declarado',inferred:'Inferido'}
 const states={absent:'Ausente no trecho lido',unsupported:'Não examinado',incomplete:'Leitura parcial',failed:'Falha de leitura',unavailable:'Indisponível'}
 const photoNames={gps:'Localização GPS',capture:'Data da captura',offset:'Fuso da captura',device:'Dispositivo',modified:'Modificação',author:'Autoria',software:'Aplicativo',thumbnail:'Miniatura',orientation:'Orientação'}
+const severity=f=>({danger:'Risco alto',warning:'Revisar',privacy:'Privacidade'}[f.risk]||'')
 const summary=f=>states[f.state]||origins[f.origin]||'Não examinado'
 const element=(tag,text,cls='')=>{
   const el=document.createElement(tag)
@@ -35,7 +36,7 @@ export function caseFields(report,decision){
   for(const item of [...decision.issues,...decision.limits]){
     if(!item.code||rows.some(r=>r.code===item.code))continue
     const limit=decision.limits.includes(item)
-    rows.push(base(item.code,item.code==='yara.match'?'Correspondência YARA-X':item.title,limit?'Limite do método':'Alerta','inferred',{state:limit?'unsupported':'found'}))
+    rows.push(base(item.code,item.code==='yara.match'?'Correspondência YARA-X':item.title,limit?'Limite do método':'Alerta','inferred',{state:limit?'unsupported':'found',risk:item.level}))
   }
   return rows
 }
@@ -44,7 +45,7 @@ export function caseFields(report,decision){
 // do usuário não são interpolados. Os rótulos vêm do catálogo local de leitores.
 export function selectedReport(rows,selected){
   const lines=rows.filter(f=>selected.has(f.code)&&/^[a-z0-9._-]{1,64}$/i.test(f.code))
-    .map(f=>f.code+' · '+f.label+' · '+summary(f))
+    .map(f=>f.code+' · '+f.label+' · '+summary(f)+(severity(f)?' · '+severity(f):''))
   return lines.length?['Redact & Check · DevnHack','Seleção parcial de evidências. Não certifica segurança ou autoria.','',...lines].join('\n'):''
 }
 
@@ -85,8 +86,8 @@ export function renderSheet(report,decision){
       preview.textContent=selectedReport(rows,selected)
     }
     const body=element('div')
-    body.append(element('small',summary(field)+' · '+field.code,'mono'))
-    if(field.private&&field.value){
+    body.append(element('small',summary(field)+' · '+field.code+(severity(field)?' · '+severity(field):''),'mono'))
+    if(field.private&&field.value&&field.value!=='Presente'){
       const secret=element('bdi')
       const reveal=element('button','Mostrar valor','link')
       reveal.setAttribute('aria-pressed','false')
@@ -103,7 +104,7 @@ export function renderSheet(report,decision){
     row.append(label,body)
     list.append(row)
   }
-  box.append(element('p','Marque só os campos que deseja relatar. O TXT inclui o código, o rótulo e o estado. Até a presença de um campo pode revelar informação. Confira a prévia.'),list)
+  box.append(element('p','Marque só os campos que deseja relatar. O TXT inclui o código, o rótulo, o estado e o tipo de alerta quando disponível. Até a presença de um campo pode revelar informação. Confira a prévia.'),list)
   for(const limit of report.sheet?.limits||[])box.append(element('p',limit))
   preview.setAttribute('aria-label','Prévia do relatório')
   const clear=element('button','Limpar seleção','btn')

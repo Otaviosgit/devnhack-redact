@@ -1,5 +1,77 @@
 # DevnHack Redact · guia de revisão
 
+## Montagem da main · duas áreas e proteção por campo
+
+Os arquivos da `main` incluem as duas áreas de trabalho e mantêm o identificador de aplicativo 0.10.0. Para distinguir a montagem com proteção por campo dos arquivos anteriores, confira o SHA-256 da tabela abaixo. Os hashes posteriores deste documento são registros históricos. A atualização do repositório não altera as permissões, o agendamento ou os canais de assinatura.
+
+Comece pelo [guia das duas áreas e da matriz de formatos](PLATAFORMA.md). A [pesquisa de referências](PESQUISA-PLATAFORMA.md) explica as opções consideradas. Consulte também [imagens](CAMPOS-IMAGEM.md), [GIF e TIFF](IMAGENS-ADICIONAIS.md), [documentos e ZIP](PROTEGER-DOCUMENTOS.md), [mídia](PROTEGER-MIDIA.md), [EML, contatos e calendários](RESIDUOS.md) e [comparação independente](COMPARAR.md).
+
+| Arquivo portátil | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [Redact.html](../Redact.html) | 10.001.784 | `4CC11D7061E7B0EB51466497CC85D98B251C70B9A83185058A93F27CDBC66047` |
+| [Redact-Atualizavel.html](../Redact-Atualizavel.html) | 10.002.263 | `98C646C89954CD60806B7E5E1B0C0C10B363FD9F1A26376DCE13FEA82C66AC0B` |
+
+### Como reproduzir
+
+Para usar sem instalação, abra um dos dois arquivos HTML em um navegador que permita executar módulos locais. O padrão inicial de ambos é offline estrito. Para desenvolvimento, execute os comandos abaixo em PowerShell na pasta do projeto. Os testes de interface usam o Playwright do ambiente de desenvolvimento. O usuário final não precisa do pacote de testes.
+
+```powershell
+$env:REDACT_PORT = '4195'
+node server.mjs
+```
+
+No segundo terminal, execute os testes com o servidor ativo.
+
+```powershell
+$env:REDACT_PORT = '4195'
+node portable.mjs --check
+node portable.mjs --links --check
+node --test --test-concurrency=2 tests/*.test.mjs
+node tests/ocr.mjs
+node tests/perfil.mjs
+node tests/perfil.mjs --pico
+```
+
+Para reconstruir os HTMLs depois de mudar o código, use `node portable.mjs` e `node portable.mjs --links`. Para a prévia estática, abra um terminal com `$env:REDACT_PORT = '4196'` e execute `node static.mjs --pages --preview`. O endereço local é [a subpasta do projeto](http://127.0.0.1:4196/devnhack-redact/). Com o runtime local de WebKit preparado, rode `node tests/webkit-yara.mjs --pages --desktop` em outro terminal com a mesma variável. O parâmetro de montagem simula o caminho estático. Não ativa o GitHub Pages.
+
+### Roteiro de conferência
+
+| Etapa | Evidência e alcance |
+| --- | --- |
+| Metadados por campo | `image-fields.test.mjs` e `workspace.test.mjs` cobrem valores ocultos por padrão, manutenção explícita, remoção total, desfazer, refazer, campos divergentes e nova leitura. O editor aceita só a lista prevista de textos e recusa blocos adicionais. |
+| Pixels | PNG sintético com os cinco filtros, contagem de cores sob alfa zero, estatística experimental e conferência do RGB de saída. O teste não mede a taxa de detecção de esteganografia. |
+| Documentos | `document-privacy.test.mjs`, `text-residue.test.mjs` e `privacy-flow-doc.test.mjs` cobrem validação de estrutura, bloqueios, seleção e reabertura. No Chromium, a interface percorreu PDF, EML, VCF e ICS com arquivos sintéticos. Não foram usados aplicativos comerciais para validar todos os layouts. |
+| Multimídia e imagens adicionais | `media-privacy.test.mjs`, `privacy-flow-media.test.mjs` e `still-privacy.test.mjs`. WAV e AVI passaram pelo fluxo completo de navegador. A comparação independente incluiu PCM de WAV, MP3 e FLAC e pixels de MP4 e WebM em Chromium. Um ensaio pontual no Windows confirmou os quadros e pixels de nove pares GIF/TIFF. Não houve prova de reprodução de todas as variantes. |
+| Lote e sessão | Cancelamento descarta a fila temporária. Além da suíte, um lote de SVG e log em Chromium de 390 px offline gerou um ZIP com dois membros. Uma segunda leitura validou CRC, nomes neutros e conteúdo. |
+| Conferência de arquivo já salvo | `compare.test.mjs` cobre PNG com campos parciais, perfis inválidos, cancelamento, estrutura e reconstrução byte a byte de SVG. Uma mudança na geometria bloqueou a confirmação. |
+| Inspeção | `workspace.test.mjs` cobre texto colado, prévia sem interpretação de marcação, indicadores, passagem ao editor e descarte. `check.test.mjs`, `case.test.mjs` e as suítes de regras e links cobrem as demais verificações. |
+| Interface | Conferência adicional da largura do editor local em 16 tamanhos entre 320 e 1.440 px. Os testes de navegador usam perfis descartáveis, dados sintéticos e controle de tráfego. Nenhum celular físico ou leitor de tela real foi testado nesta rodada. |
+
+### Ensaios adicionais
+
+**Resultado integrado da prévia local em 29/12/2026** — 379 testes passaram, sem falhas, cancelamentos ou casos ignorados, em 307,5 segundos com dois processos concorrentes. Os dois HTMLs passaram na conferência de correspondência com as fontes e licenças. Esses testes não validam agendamento remoto ou publicação.
+
+**Conferência após a renovação das regras** — O commit `8e7a035` atualizou o canal para a edição 6 com 5.264 regras. O HTML ainda inclui a edição 5. Em Chromium, a verificação da atualização passou a aguardar a resposta gravada no cache depois do ensaio em WebAssembly, inclusive antes de testar a reabertura offline. Com a nova edição, 377 dos 379 testes passaram na rodada completa. O simulador do portátil só previa o manifesto e o Playwright falhou ao transferir um arquivo grande para o seletor. Ajustamos os testes para aceitar a sequência exata de manifesto e pacote após consentimento e para selecionar arquivos temporários no disco. Os 12 testes das duas suítes afetadas passaram na repetição. As respostas do canal no portátil foram fornecidas localmente.
+
+O OCR passou separadamente com 40 áreas, fundos claros e escuros, JPEG, cancelamento e bloqueio de rede. No WebKit 26.5 os quatro cenários de 390 e 1.440 px passaram em HTTP local sob a subpasta e no HTML portátil. Conferiram YARA-X, links, GPS, campos no editor, redução dos bits, verificação da cópia PNG e limpeza de SVG. Nenhum tráfego externo ou transbordamento apareceu nesses casos. A simulação de WebKit bloqueia HTTP e HTTPS após abrir, preservando acesso a Blobs. O Chromium também executou o arquivo portátil com rede desabilitada desde a abertura.
+
+Na prévia estática, os 70 recursos JavaScript e CSS corresponderam aos arquivos locais após normalização das quebras de linha. Uma amostra adicional no Chromium portátil offline usou um PNG sintético de 2.048 × 2.048 pixels e 11.385.126 bytes. A releitura após reduzir os bits de cor conferiu os pixels da edição e a ausência de campos opcionais. Os testes desta etapa não consultaram casos reais e não usaram o serviço nativo do ClamAV para inferir resultados de detecção.
+
+### Carregamento e consumo observados
+
+Medição comparativa de `tests/perfil.mjs` no Chromium 159.0.8154.113, Windows x64 e Node 24.22.3. A referência é a montagem de `8149140`. O HTML padrão cresceu 203.882 bytes, cerca de 2,08%. A compressão gzip de nível 9 passou de 6.834.228 para 6.902.379 bytes. A mediana de cinco aberturas offline inclui a demonstração do editor e a espera pelas fontes. Não é um compromisso de latência.
+
+| Perfil | Mediana anterior | Mediana local | Heap JS pronto na prévia | Heap JS após coleta na prévia |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop 1.440 × 900 | 771,0 ms | 798,1 ms | 37,27 MiB | 29,00 MiB |
+| Celular emulado 390 × 844 | 751,8 ms | 769,2 ms | 25,27 MiB | 23,77 MiB |
+
+Em uma execução separada por perfil, no exemplo de GPS com YARA-X, o maior valor de heap JS observado foi de 38,75 MiB em desktop e 32,66 MiB em celular emulado. O armazenamento de apoio observado chegou a 61,58 e 61,89 MiB, respectivamente. São amostras do contexto de renderização, não do processo inteiro. Não some picos de instantes diferentes. Workers, memória de vídeo, decodificadores e outras abas podem elevar o consumo. Não extrapole as medições para um arquivo no limite máximo.
+
+### Pendências
+
+Validar em iOS e Android físicos, sob pressão de memória e com leitores de tela. Testar mais perfis de produtores reais usando dados artificiais. A edição de HEIC/HEIF/AVIF, remoção de histórico editorial complexo, neutralização de macros, validação C2PA e detecção pericial de esteganografia não fazem parte desta entrega. A inspeção pode encontrar indícios desses elementos sem os retirar. O número de distribuição só deve mudar quando a versão for aprovada.
+
 ## Redact & Check · 29/12/2026 · versão 0.10.0
 
 Veja a [lista de entregas, provas, limites e passos de validação](CONCLUSAO.md) e o [perfil de memória e carregamento](PERFIL.md). Esta edição inclui a nova navegação, os leitores estáticos, a comparação de fotos, o relatório seletivo e a recuperação do canal de links. O perfil de memória corresponde à montagem de desenvolvimento anterior à renovação das quatro bases.

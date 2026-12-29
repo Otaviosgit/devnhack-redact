@@ -54,8 +54,8 @@ export async function zipOutputs(entries) {
   const encoder = new TextEncoder()
   const files = Array.from(entries, (entry, i) => {
     const {blob, extension} = entry ?? {}
-    if (!(blob instanceof Blob) || (extension !== 'png' && extension !== 'txt')) {
-      throw new TypeError('O lote aceita apenas cópias PNG e TXT.')
+    if (!(blob instanceof Blob) || typeof extension !== 'string' || !/^(?:png|txt|mp3|wav|wave|flac|avi|mp4|mov|m4[abv]|qt|mkv|webm|mka|weba|zip|docx|xlsx|pptx|pdf|svg|tiff?|gif|eml|vcf|vcard|ics)$/.test(extension)) {
+      throw new TypeError('O lote aceita apenas formatos de saída compatíveis.')
     }
     total += blob.size
     if (total > batchBytes) throw new RangeError('As cópias excedem 256 MiB. Divida o lote.')

@@ -7,7 +7,7 @@ import {png,photoPNG,tiff,tinyJPEG} from './photo-fixture.mjs'
 import {block} from '../public/core/png.js'
 
 const local = path => readFileSync(new URL('../public/' + path, import.meta.url), 'utf8')
-const names = ['core/image-input.js', 'core/png.js', 'core/photo.js', 'core/image.js', 'ui/photo-review.js', 'ui/compare.js']
+const names = ['core/privacy.js','core/text.js','core/still-privacy.js','core/document-privacy.js','core/media-privacy.js','core/text-residue.js','core/svg-privacy.js','core/pixel-review.js', 'core/image-fields.js','ui/field-picker.js', 'core/image-input.js', 'core/png.js', 'core/photo.js', 'core/image.js', 'ui/photo-review.js', 'ui/compare.js']
 const file = (buffer, suffix = 'png') => ({ name: 'NomePrivado.' + suffix, mimeType: 'application/octet-stream', buffer })
 const focused = page => page.evaluate(() => document.activeElement.id)
 
@@ -121,6 +121,8 @@ test('Aceita original JPEG e WebP, com limites explícitos para leitura parcial 
     const text = await compare(page,file(buffer,suffix),file(png()),'checked')
     assert.match(text,new RegExp('Tipo lido\\s+' + format))
   }
+  const longText = png(block('tEXt',Buffer.from('Author\0'+'X'.repeat(600))))
+  assert.match(await compare(page,file(longText),file(png()),'warning'),/parcial/)
   const partial = png(block('eXIf',tiff()),block('zTXt',Buffer.from('Teste\0')))
   assert.match(await compare(page,file(partial),file(png()),'warning'),/Nenhuma remoção foi confirmada/)
   assert.equal(await page.locator('[data-state=removed]').count(),0)
@@ -194,4 +196,15 @@ test('Cancelar, fechar ou substituir o diálogo descarta uma leitura atrasada', 
     assert.ok(await page.isDisabled('#compareRun'))
   }
   await compare(page,file(photoPNG()),file(png()),'checked')
+})
+
+test('Compara um vetor simples remontando a cópia, distingue alteração nos pixels descritos', async t => {
+  const page=await setup(t)
+  const root='<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40">'
+  const shape='<rect width="10" height="20"/>'
+  const original=file(Buffer.from(root+'<title>Nota sob revisão</title>'+shape+'</svg>'),'svg')
+  const valid=file(Buffer.from([root,shape,'</svg>'].join('\n')),'svg')
+  const different=file(Buffer.from([root,shape.replace('10','11'),'</svg>'].join('\n')),'svg')
+  assert.match(await compare(page,original,valid,'checked'),/byte a byte/)
+  assert.match(await compare(page,original,different,'warning'),/diverge/)
 })

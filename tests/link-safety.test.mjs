@@ -6,14 +6,14 @@ import {mkdirSync,mkdtempDisposableSync,readFileSync,realpathSync,writeFileSync}
 import {dirname,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {launch,url} from './browser.mjs'
-import {firstCheck} from './channel-state.mjs'
+import {channelPaths,firstCheck} from './channel-state.mjs'
 import {disposable,signChannel} from '../links/sign.mjs'
 import {inspectLink} from '../public/core/link-review.js'
 import {assessLink,explainLocally} from '../public/core/assessment.js'
 import {compileList,linkFeeds} from '../public/core/link-feeds.js'
 import {linkRoot,linkBundle} from '../public/core/link-channel.js'
 import {linkSeed} from '../public/assets/links/seed.js'
-import {manifestURL} from '../public/core/channel.js'
+import {manifestURL,packageURL} from '../public/core/channel.js'
 
 const hour=3600000
 const name='alerta-sintetico-46023.com.br'
@@ -92,6 +92,9 @@ async function setup(t,portable){
   const ctx=await browser.newContext({locale:'pt-BR',reducedMotion:'reduce',viewport:{width:320,height:720},offline:strict})
   const p=await ctx.newPage()
   const calls=[],unexpected=[],errors=[]
+  // Canal de arquivos separado do canal de links. Só responda após a
+  // escolha explícita e só ao pacote indicado por uma edição mais recente.
+  const rules=[]
   let invalid=false,delay=false,unblock,damage
   const gate=new Promise(resolve=>{unblock=resolve})
   t.after(async()=>{
@@ -114,7 +117,7 @@ async function setup(t,portable){
     if((portable?req.url()===file:req.url().startsWith(url))&&req.method()==='GET')return route.continue()
     const headers=await req.allHeaders()
     const source=endpoints.get(req.url())
-    const allowed=source||portable&&req.url()===manifestURL
+    const allowed=source||portable&&req.url()===rules[0]
     if(strict||!allowed||!!req.serviceWorker()===!!portable||req.method()!=='GET'||req.postDataBuffer()||
       headers.cookie||headers.authorization||headers.referer||
       [secret,name,bank,suspicious].some(value=>JSON.stringify(headers).includes(value))){
@@ -122,8 +125,11 @@ async function setup(t,portable){
       return route.abort()
     }
     const answer={headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}}
-    if(!source)return route.fulfill({...answer,contentType:'application/json',
-      body:readFileSync(new URL('../canal/manifest.json',import.meta.url))})
+    if(!source){
+      const path=rules.shift()===manifestURL?'manifest.json':'regras.json'
+      return route.fulfill({...answer,contentType:'application/json',
+        body:readFileSync(new URL('../canal/'+path,import.meta.url))})
+    }
     calls.push(source)
     if(delay)await gate
     const body=invalid&&source==='manifest'
@@ -169,7 +175,7 @@ async function setup(t,portable){
       document.dispatchEvent(new Event('visibilitychange'))
     },hours*hour)
   }
-  return {p,ctx,calls,options,rail,success,rating,paste,advance,bundle:()=>linkBundle(release.packets),
+  return {p,ctx,calls,rules,options,rail,success,rating,paste,advance,bundle:()=>linkBundle(release.packets),
     async rotate(){
       const older=release
       const source=linkFeeds.find(f=>f.id==='phishunt')
@@ -250,14 +256,19 @@ test('Web · offline estrito interrompe a coleta e a análise continua sem rede'
 
 test('Portátil atualizável · CSP, offline de início, consentimento próprio e cópia sem rede', {timeout:145000},async t=>{
   execFileSync(process.execPath,['portable.mjs','--links','--check'])
-  const {p,ctx,calls,options,rail,success,paste,rating}=await setup(t,true)
+  const {p,ctx,calls,rules,options,rail,success,paste,rating}=await setup(t,true)
   await rail.locator('.feed-privacy summary').click()
   assert.equal(await options.first().isDisabled(),true)
   assert.deepEqual(calls,[])
   await p.click('#settings')
   await p.click('#preference2')
+  rules.push(manifestURL)
+  if(channelPaths.length===2)rules.push(packageURL)
   await p.click('.preference-choices button:last-child')
   await p.keyboard.press('Escape')
+  await p.waitForFunction(()=>document.getElementById('refreshRules').getAttribute('aria-busy')==='false'&&
+    document.getElementById('lastCheck').textContent!=='—',null,{timeout:75000})
+  assert.deepEqual(rules,[])
   await p.waitForFunction(()=>!document.querySelector('#linkLists .feed-actions button').disabled)
   assert.deepEqual(calls,[])
   await options.first().click()

@@ -148,7 +148,7 @@ export function drawNote(ctx, note) {
   return { x, y, w: width, h: height }
 }
 
-function plan({ crop, masks = [], notes = [] } = {}, source) {
+function plan({ crop, masks = [], notes = [], retained = [], reduceBits = false } = {}, source) {
   const bounds = rectangle(crop ?? { x: 0, y: 0, w: source?.width, h: source?.height }, true)
   const { x, y, w, h } = bounds
   dimensions(w, h)
@@ -163,14 +163,27 @@ function plan({ crop, masks = [], notes = [] } = {}, source) {
       m.x + m.w <= 0 || m.y + m.h <= 0)) throw new Error('Tarja fora da imagem.')
   // Uma tarja totalmente eliminada pelo recorte não entra na contagem da cópia.
   const shown = normalized.filter(m => m.x < x + w && m.x + m.w > x && m.y < y + h && m.y + m.h > y)
-  return { crop: bounds, masks: shown, notes: notes.map(noteSpec) }
+  return { crop: bounds, masks: shown, notes: notes.map(noteSpec), retained, reduceBits }
 }
 
-function compose(source, { crop, masks, notes }) {
+function compose(source, { crop, masks, notes, reduceBits }) {
   const { x, y, w, h } = crop
   const canvas = newCanvas(w, h)
   const ctx = canvas.getContext('2d')
   ctx.drawImage(source, x, y, w, h, 0, 0, w, h)
+  // Descartar os dois bits inferiores antes das intervenções opacas do editor.
+  if (reduceBits) {
+    for (let top = 0; top < h; top += 64) {
+      const strip = ctx.getImageData(0, top, w, Math.min(64, h - top))
+      const values = strip.data
+      for (let i = 0; i < values.length; i += 4) {
+        values[i] &= 252
+        values[i+1] &= 252
+        values[i+2] &= 252
+      }
+      ctx.putImageData(strip, 0, top)
+    }
+  }
   ctx.translate(-x, -y)
   for (const note of notes) drawNote(ctx, note)
   for (const mask of masks) paint(ctx, mask)
@@ -184,7 +197,7 @@ export function renderImage(source, edits) {
 
 // A verificação não repinta a tela e não lê sua prévia. Para cada linha do IDAT,
 // resolve qual tarja está por cima e calcula sua cor diretamente na matriz numérica.
-async function verify(blob, { crop, masks }, originalRender) {
+async function verify(blob, { crop, masks, retained, reduceBits }, originalRender) {
   const { x, y, w, h } = crop
   const owner = new Int16Array(w)
   let expected
@@ -221,12 +234,13 @@ async function verify(blob, { crop, masks }, originalRender) {
         }
       }
     }
-  })
+  }, retained)
   const checks = [
     'Estrutura, CRC e fim do PNG válidos',
-    'RGB opaco, sem metadados opcionais',
+    retained.length ? 'RGB opaco e apenas os textos autorizados (' + retained.length + ')' : 'RGB opaco, sem metadados opcionais',
     'Decodificação confirmada em ' + w + ' × ' + h + ' px'
   ]
+  if (reduceBits && originalRender) checks.push('Dois bits inferiores descartados nos pixels da origem antes de aplicar as edições')
   if (masks.length) checks.push('Cobertura integral das tarjas no recorte (' + masks.length + ')')
   if (originalRender) checks.push('Pixels idênticos aos da edição final')
   return checks
@@ -240,7 +254,7 @@ export async function exportImage(source, edits) {
   const job = plan(edits, source)
   const canvas = compose(source, job)
   try {
-    const blob = await writePNG(canvas)
+    const blob = await writePNG(canvas, job.retained)
     const checks = await verify(blob, job, canvas.getContext('2d'))
     return { blob, checks, width: canvas.width, height: canvas.height }
   } finally {

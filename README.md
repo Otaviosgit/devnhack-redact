@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Mostre o erro. Preserve os dados de quem apareceu na tela.</strong><br>
-  Proteja capturas, código e logs. Confira arquivos e links antes de abri-los.<br>
+  Proteja uma cópia antes de enviar. Verifique arquivos e links antes de abrir.<br>
   Sem conta ou envio dos seus arquivos pela internet.
 </p>
 
@@ -17,12 +17,16 @@
   <a href="LICENSE">MIT</a>
 </p>
 
+**Redact & Check na `main`** reúne [Proteger arquivo e Verificar arquivo em seis categorias](docs/PLATAFORMA.md). Você pode [escolher metadados de imagens](docs/CAMPOS-IMAGEM.md), [revisar documentos](docs/PROTEGER-DOCUMENTOS.md), [limpar dados de mídia](docs/PROTEGER-MIDIA.md) e [proteger contatos e e-mails](docs/RESIDUOS.md). A disponibilidade de cada remoção depende do formato e da estrutura do arquivo.
+
+![Prévia do editor com escolha por campo nos metadados de uma imagem fictícia](docs/previa-metadados.png)
+
 Você precisa abrir uma ocorrência. A captura mostra o erro, mas também exibe um telefone e um endereço IP. O log ajuda a reproduzir o problema, mas identifica a mesma pessoa em várias requisições. O **DevnHack Redact** permite retirar esses dados e conferir o que a outra pessoa vai receber.
 
 <a id="primeira-copia"></a>
 > **Redact & Check · antes de abrir, antes de compartilhar.** Confira a [ficha de arquivos e links](docs/CONCLUSAO.md), a leitura de [QR e e-mails](docs/MENSAGENS.md) e a [comparação de uma cópia salva](docs/COMPARAR.md). O reconhecimento de riscos funciona no dispositivo. As opções experimentais de RDAP e IA usam simulações locais.
 
-**Redact 0.10.0** · As duas edições abrem em modo offline estrito. A diferença está em como você recebe as bases de links.
+**Downloads da `main`** · Os dois HTMLs incluem a nova interface e mantêm o identificador 0.10.0. Consulte os [hashes da montagem](docs/REVISAO.md) para diferenciar os arquivos. Ambos abrem em modo offline estrito e oferecem formas diferentes de receber as bases de links.
 
 - [**Baixar Redact-Atualizavel.html**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact-Atualizavel.html) permite autorizar a atualização das bases de links. Abra **Configurações → Regras → Automáticas** e depois **Fontes → Atualizações e privacidade → Ativar atualizações de links**. A primeira opção também permite verificar as regras de arquivos.
 - [**Baixar Redact.html**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) aceita bases de links por importação local. Os endereços de atualização de links ficam bloqueados na política de rede deste arquivo.
@@ -31,9 +35,9 @@ A verificação de links ocorre no aparelho. Ao autorizar atualizações, o GitH
 
 ## Sua primeira cópia
 
-1. [**Baixe o Redact.html 0.10.0**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) e abra o arquivo no navegador. Se preferir, abra [o arquivo no repositório](Redact.html) e clique em **Download raw file**. O HTML funciona sem rede desde a primeira abertura. Use um navegador atualizado que permita abrir HTML local com JavaScript e WebAssembly.
+1. [**Baixe o Redact.html da `main`**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) e abra o arquivo no navegador. Se preferir, abra [o arquivo no repositório](Redact.html) e clique em **Download raw file**. O HTML funciona sem rede desde a primeira abertura. Use um navegador atualizado que permita abrir HTML local com JavaScript e WebAssembly.
 2. Use a captura fictícia que já vem no editor. O e-mail e o telefone estão cobertos. O endereço IP ainda está visível.
-3. Em **Conteúdo**, selecione a sugestão do IP, confira as bordas da área e clique em **Proteger**. Use **Metadados** para descobrir quais grupos de informação acompanham o arquivo original.
+3. Em **Conteúdo**, selecione a sugestão do IP, confira as bordas da área e clique em **Proteger**. Use **Metadados** para conferir os campos reconhecidos e os limites da leitura. Mantenha marcados os campos que deseja remover.
 4. Abra **Verificar e exportar** ou, no celular, **Exportar**. Amplie a prévia e procure dados que ficaram de fora. Volte ao editor se precisar cobrir mais alguma coisa.
 5. Marque **Revisei o que continua visível na cópia** e clique em **Baixar PNG**. Abra `protegida.png` antes de compartilhá-la. O arquivo original fica intacto.
 
@@ -61,7 +65,7 @@ Na imagem abaixo, os três campos passaram pela revisão. **Ainda dá para ler �
 
 **Para usar o ClamAV no Windows x64**, prepare o iniciador conforme o [guia do antivírus](docs/CLAMAV.md#validação-reproduzível) e dê dois cliques em **Abrir Redact.exe**. O executável não acompanha o repositório. Mantenha a janela aberta. Em **Verificar arquivo → ClamAV local**, confira a base diária. Se necessário, use **Atualizar bases**. Selecione um arquivo e clique em **Verificar com ClamAV** no relatório. A primeira configuração e a atualização das assinaturas requerem internet. A varredura ocorre neste computador, sem chave de API.
 
-O [YARA-X em WebAssembly](docs/YARA-X.md) verifica o arquivo no próprio aparelho. A edição 0.10.0 acompanha a base inicial de **5.280 regras** de 11 origens, incluindo oito coleções do [YARA Forge](docs/FORGE.md), [Bartblaze](docs/BARTBLAZE.md), [ReversingLabs](docs/FONTES-REGRAS.md) e DevnHack. O número de regras não mede a eficácia da detecção.
+O [YARA-X em WebAssembly](docs/YARA-X.md) verifica o arquivo no próprio aparelho. Os HTMLs incluem uma base inicial de **5.280 regras** de 11 origens, incluindo oito coleções do [YARA Forge](docs/FORGE.md), [Bartblaze](docs/BARTBLAZE.md), [ReversingLabs](docs/FONTES-REGRAS.md) e DevnHack. O número de regras não mede a eficácia da detecção.
 
 Na **Central de proteção**, escolha a análise da próxima verificação. Com todas as fontes ligadas, a **Essencial** usa 1.600 regras, a **Avançada** usa 3.600 e a **Profunda** usa 5.280. Em **Fontes e regras** você pode buscar por autor, consultar licenças e desativar fontes externas durante a sessão. Teste com o botão **Testar YARA-X**.
 
@@ -95,9 +99,9 @@ O editor constrói um PNG novo a partir do recorte. Você pode escolher **Sólid
 
 | Etapa | O que acontece |
 | --- | --- |
-| Leitura | O editor considera a orientação da imagem e sinaliza grupos conhecidos, como EXIF, XMP e comentários, sem exibir os valores pessoais no inspetor. |
+| Leitura | O editor considera a orientação da imagem e sinaliza grupos conhecidos, como EXIF, XMP e comentários, com valores pessoais ocultos por padrão. |
 | Composição | O recorte é composto sobre branco. As anotações entram antes das tarjas. Pixels totalmente transparentes perdem a cor oculta de origem. |
-| Escrita | O gerador grava um PNG RGB somente com os blocos `IHDR`, `IDAT` e `IEND`. Os blocos de metadados e as miniaturas do original ficam de fora. |
+| Escrita | Por padrão, o PNG RGB contém somente `IHDR`, `IDAT` e `IEND`. O editor pode reconstruir apenas textos curtos autorizados, em blocos `iTXt` individuais. Miniaturas e estruturas originais ficam de fora. |
 | Conferência | O leitor reabre os bytes, verifica a estrutura, os códigos de integridade e as dimensões. Compara os pixels com a composição final e verifica as áreas protegidas. Uma falha obrigatória bloqueia a saída. |
 
 **Como testar essa promessa?** Um [teste de imagem](tests/image.test.mjs) usa duas entradas sintéticas que diferem nos dados EXIF e XMP, nas cores de pixels totalmente transparentes e no conteúdo sob a tarja. Com a mesma tarja sólida, as duas cópias ficam **idênticas byte a byte**. Ao mudar um único pixel opaco fora da tarja, a saída muda.
@@ -129,12 +133,13 @@ A numeração recomeça em cada arquivo. Repetições ainda permitem inferência
 
 ### Vários arquivos, uma revisão por vez
 
-Em **Lote**, combine capturas e textos. Use **Revisar** em cada linha e, depois de conferir a saída, **Adicionar ao lote**. Editar um item desfaz a aprovação dele. Quando todos estiverem aprovados, **Baixar ZIP** gera `protegidas.zip` com nomes neutros, como `protegida-01.png` e `protegida-02.txt`. O ZIP não tem senha nem criptografia.
+Em **Proteger arquivo → Lote**, combine capturas, textos e outros arquivos com campos compatíveis. Use **Revisar** em cada linha e, depois de conferir a saída, **Adicionar ao lote**. Editar um item desfaz a aprovação dele. Quando todos estiverem aprovados, **Baixar ZIP** gera `protegidas.zip` com nomes neutros, como `protegida-01.png` e `protegida-02.txt`. O ZIP não tem senha nem criptografia.
 
 | Entrada | Limites da interface | Saída |
 | --- | --- | --- |
 | PNG, JPEG ou WebP estático | Até 40 MiB, 8.192 px por lado e 12.582.912 pixels por imagem | PNG RGB |
 | Texto, código ou log UTF-8 | Até 1.000.000 bytes por arquivo, 250.000 unidades UTF-16 e 5.000 marcações | TXT UTF-8 |
+| Documentos, mídia e outros formatos compatíveis | Até 32 MiB, com limites menores conforme a [matriz de compatibilidade](docs/PLATAFORMA.md) | Mesmo formato, apenas para estruturas validadas |
 | Lote misto | Até 20 arquivos, 25.165.824 pixels no total e 256 MiB de cópias antes dos cabeçalhos | ZIP |
 
 ## O que fica no dispositivo

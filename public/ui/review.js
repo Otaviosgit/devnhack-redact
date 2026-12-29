@@ -1,3 +1,5 @@
+import {fieldDiff} from './field-picker.js'
+import {imageFields} from '../core/image-fields.js'
 import { exportImage } from '../core/image.js'
 import { detectText, sanitizeText, verifyText } from '../core/text.js'
 import { icon } from './icons.js'
@@ -40,16 +42,27 @@ async function imageOutput(job) {
   if (pending) warnings.push('Sugestões sem confirmação na área exportada (' + pending + ').')
   if (!job.scanned) warnings.push('Sem leitura de texto por OCR. Confira as palavras visíveis.')
   alertCounts(job, warnings)
-  const output = await exportImage(source.canvas, { crop, masks, notes })
+  const fields = source.fields || []
+  const retained = fields.filter(f => f.retain && job.keep?.includes(f.code))
+  const output = await exportImage(source.canvas, { crop, masks, notes, retained, reduceBits:job.reduceBits })
+  const read = imageFields(new Uint8Array(await output.blob.arrayBuffer()))
+  if (!read || read.limits.length || read.fields.length !== retained.length ||
+      !retained.every(f => read.fields.some(v => v.copied && v.code === f.code && v.value === f.value))) {
+    throw Error('Metadados inesperados na releitura. A exportação foi bloqueada.')
+  }
+  output.copyFields = read.fields
+  if (retained.length) warnings.push('Você manteve ' + (retained.length === 1 ? 'um campo' : retained.length + ' campos') + ' como texto no PNG. Outros aplicativos podem ler ou apagar esses dados.')
+  else output.checks.push('Nova leitura do PNG sem campos opcionais')
+  if (source.fieldLimits?.length) warnings.push('A leitura de alguns campos do original foi parcial. Os blocos originais foram descartados.')
   let copy
-  if (source.photo) {
+  if (source.photo && !retained.length) {
     // O verificador de pixels e chunks já releu este Blob. Uma segunda leitura
     // independente da ficha do original identifica os campos no arquivo final.
     try { copy = await inspectPhoto(new File([output.blob], 'protegida.png', { type: 'image/png' })) } catch {}
     if (!copy || copy.partial) warnings.push('Comparação de metadados incompleta. Revise os limites da leitura.')
-    if (source.photo.groups.some(group => ['XMP','APP1','Outros blocos'].includes(group))) {
-      warnings.push('A nova imagem pode perder informações de procedência incorporadas ao original.')
-    }
+  }
+  if (source.photo?.groups.some(group => ['XMP','APP1','Outros blocos'].includes(group))) {
+    warnings.push('A nova imagem pode perder informações de procedência incorporadas ao original.')
   }
   return {
     ...output, extension: 'png', warnings, copyFacts: copy,
@@ -195,6 +208,7 @@ export async function review(job, { modal, close, notify, save, addToBatch }) {
       summary.append(element('h3', '', 'Alertas'))
       for (const message of warnings) summary.append(line(message, true))
     }
+    if (image) summary.append(fieldDiff(job.source.fields || [], result.copyFields, [], { image:true }))
     if (result.copyFacts) summary.append(renderPhoto(job.source.photo, result.copyFacts, !!addToBatch))
     summary.append(element('h3', '', 'Sua revisão'), element('p', 'sub', guidance))
     const label = element('label', 'check')

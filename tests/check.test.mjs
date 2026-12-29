@@ -183,7 +183,7 @@ test('Foto com GPS · da triagem ao editor e aos bytes do PNG, sem rede nem expo
     assert.match(review,new RegExp(field+'\\s+Lido\\s+Retirado'))
   }
   assert.doesNotMatch(await p.innerText('body'),/AutorFicticio|CameraFicticia|foto-particular|2024:04:01|AppFicticio/)
-  await p.getByRole('checkbox').check()
+  await p.locator('#modal').getByRole('checkbox',{name:/Revisei/}).check()
   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#dialogActions .primary')])
   assert.equal(file.suggestedFilename(),'protegida.png')
   const parts=[]

@@ -1,0 +1,137 @@
+/* A tarefa fica no topo. As mesmas seis categorias servem às duas áreas. */
+header nav{gap:34px}
+header nav button{font-size:15px;gap:9px}
+header nav button .icon{display:block;color:var(--muted)}
+header nav button[aria-pressed=true] .icon{color:var(--lime)}
+.categories,.families,.shortcuts,.field-name,.field-heading,.field-description,#localReading{display:flex;align-items:center}
+.categories{flex:none;justify-content:space-between;padding:6px var(--pad);gap:8px;background:#101211;border-bottom:1px solid var(--soft)}
+.families,.shortcuts{gap:3px;min-width:0}
+.categories button{font-size:14px;font-weight:510;gap:7px;min-height:38px;padding:0 clamp(8px,.83vw,18px);border-radius:9px;color:#c7cbc5;white-space:nowrap}
+.categories button:hover{background:#ffffff0b;color:var(--fg)}
+.categories button[aria-pressed=true]{background:#b1ff3614;color:var(--lime)}
+.categories button .icon{width:17px;height:17px;flex:none}
+.categories button span{margin-left:-4px}
+.shortcuts{border-left:1px solid var(--line);padding-left:8px}
+.shortcuts button{font-size:13px;color:#c2c5c1}
+#navLink .icon{color:var(--lime)}
+.bar{height:clamp(60px,7.6vh,78px)}
+#localReading{background:#192112;color:var(--lime);gap:18px;justify-content:center;flex:none;font-size:14px;padding:8px 12px}
+#fileDesk{min-height:0;flex:1;overflow:auto;background:radial-gradient(ellipse at 50% -15%,#b1ff3608,transparent 65%),#0c0e0d}
+.protect-wrap{margin:auto;padding:clamp(26px,4.5vw,66px) var(--pad);max-width:1110px;overflow-wrap:anywhere}
+.protect-intro{margin-bottom:25px}
+.protect-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;letter-spacing:-.048em;margin:6px 0 8px}
+.protect-wrap p,.privacy-review p{font-size:15px;line-height:1.55;color:#bfc4bd;margin:10px 0}
+.protect-wrap h2{font-size:22px;line-height:1.2;letter-spacing:-.03em}
+.protect-wrap h3{font-size:17px;margin-top:22px}
+.protect-wrap .warn,.field-picker .warn,.privacy-review .warn,.field-diff .warn{color:var(--warn)}
+.protect-wrap .drop.protect-drop{min-height:clamp(225px,36vh,370px);gap:14px;margin:18px 0;padding:25px;background-image:radial-gradient(#ffffff1f .8px,transparent 1px);background-size:22px 22px}
+.protect-drop .icon{width:48px;height:48px}
+.protect-drop strong{font-size:clamp(18px,2.4vw,25px);letter-spacing:-.035em}
+.protect-drop span{white-space:normal}
+.protect-columns{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.protect-columns .inspect-box{margin:0;padding:clamp(16px,2vw,28px)}
+.protect-columns .inspect-box>.btn{margin-top:10px}
+.field-picker,.field-diff,.pixel-panel{min-width:0;overflow-wrap:anywhere}
+.field-heading{justify-content:space-between;gap:6px;margin-top:12px;flex-wrap:wrap}
+.field-heading .btn{min-height:34px;font-size:13px;padding:0 10px}
+#metadata .field-summary,.field-picker .field-summary{color:var(--lime);font-weight:600;font-size:14px;margin:4px 0}
+#metadata .field-picker>p{margin:7px 0 13px}
+.field-card{border-top:1px solid var(--line);padding:13px 0}
+.field-name{gap:10px;align-items:flex-start;line-height:1.38;font-size:15px}
+label.field-name{cursor:pointer;padding:5px 0}
+.field-name input{margin:1px 0 0;width:18px;height:18px;flex-shrink:0;accent-color:var(--lime);cursor:pointer}
+.field-name:has(input:not(:checked)) strong{color:var(--warn)}
+.field-description{justify-content:space-between;gap:8px;font-size:12px;color:#c2c6bf;line-height:1.4;flex-wrap:wrap;min-height:28px}
+.field-description .link,.pixel-panel .link{font-size:13px;color:var(--lime);min-height:32px;white-space:normal;text-align:left}
+.field-card bdi{display:block;white-space:pre-wrap;font:13px/1.5 Plex,monospace;color:#edeedf}
+.field-card bdi:not(:empty){margin:6px 0 7px;padding:8px 10px;background:#ffffff08;border-radius:5px}
+.field-card p,#metadata .field-card p{margin:4px 0;font-size:13px;color:#b4b9b2}
+.pixel-panel{padding:14px 0;border-top:1px solid var(--line);margin-top:14px}
+.pixel-panel strong{display:block;margin-top:12px;font-size:14px}
+.pixel-panel canvas{width:100%;height:auto;margin:8px auto}
+.pixel-panel .field-name{margin:10px 0 4px;font-size:14px}
+.field-diff table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px}
+.field-diff :is(td,th){padding:9px 4px;border-bottom:1px solid var(--soft);font-weight:450}
+.field-diff th:first-child{width:43%}
+.field-diff thead th{font-weight:650;color:var(--muted)}
+.field-diff .removed{color:var(--lime)}
+.field-diff p{font-size:13px;color:var(--muted);margin-top:10px}
+.privacy-review .field-name{margin-top:22px}
+#protectFile{margin-top:12px}
+#scanQueue{padding:12px 0 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#scanQueue strong{width:100%;margin-bottom:6px}
+#scanQueue button{min-height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;text-align:left;white-space:normal;font-size:13px}
+#scanQueue button[aria-pressed=true]{border-color:var(--lime)}
+#checkText{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:12px;display:block;width:100%;resize:vertical;min-height:100px;font:14px/1.5 Plex,monospace}
+#checkPasted{margin:10px 0}
+@media(max-width:1260px){
+  .categories button{padding:0 8px;font-size:13px}
+  .categories button span{display:none}
+  .categories .shortcuts button .icon{display:none}
+}
+@media(max-width:1080px){
+  .categories{padding-inline:13px}
+  .categories .families button .icon{display:none}
+  .categories button{padding:0 7px}
+  .shortcuts{padding-left:4px}
+}
+@media(max-width:960px){
+  .categories{display:block;padding:5px 10px}
+  .families,.shortcuts{justify-content:center}
+  .shortcuts{border-left:0;padding:3px 0 0;margin-top:2px;border-top:1px solid var(--soft)}
+  .categories .shortcuts button .icon,.categories .families button .icon{display:block}
+  .categories button{min-height:35px;padding:0 10px}
+  header nav button{font-size:14px}
+}
+@media(min-width:851px) and (max-width:960px){
+  header{height:64px;padding-top:0;align-items:center}
+  header nav{position:static;gap:16px}
+  header nav button{height:100%}
+}
+@media(max-width:850px){
+  header{height:100px;align-items:flex-start;padding-top:10px}
+  header nav{display:grid;grid-template-columns:1fr 1fr;gap:5px;inset:auto 10px 3px}
+  header nav button{height:42px;font-size:15px;gap:7px}
+  .protect-columns{grid-template-columns:minmax(0,1fr)}
+  #fileDesk{overflow:visible}
+  .protect-wrap .drop{width:100%}
+  .categories{padding-inline:8px}
+  .families{display:grid;grid-template-columns:repeat(6,auto)}
+  .categories button{padding:0 6px;min-height:37px}
+  .categories .families button .icon{display:none}
+  .shortcuts button{flex:1 1 auto}
+}
+@media(max-width:560px){
+  .families{grid-template-columns:1fr 1.2fr 1fr;gap:2px}
+  .categories .families button .icon{display:block;width:15px}
+  .categories button{font-size:13px;gap:5px;padding:0 3px}
+  .shortcuts button{font-size:12px}
+  .shortcuts button .icon{width:14px}
+  .field-heading .btn{min-height:40px}
+  .field-description .link{min-height:38px}
+}
+@media(max-width:375px){
+  header nav button{font-size:13px;gap:5px}
+  .categories .families button .icon,.categories .shortcuts button .icon{display:none}
+  .categories button{font-size:12px}
+  .field-diff table{font-size:12px}
+}
+dialog.wide #dialogActions{position:sticky;bottom:0;background:#141715;z-index:2}
+.protect-columns .inspect-box>.btn{margin-right:8px}
+@media(min-width:851px){.review .proof{align-self:start;position:sticky;top:12px}}
+@media(max-width:850px){.field-name{min-height:38px}}
+@media(max-width:560px){
+  #metadata .field-name{min-height:40px}
+  .categories{padding-block:3px}
+  .categories button{min-height:35px}
+  .shortcuts{padding-top:1px}
+}
+#passivePreview{margin:12px 0 0 4px}
+#previewContent{margin:14px 0 0;min-width:0}
+#previewContent p{margin-bottom:10px}
+#previewContent canvas{max-width:100%;max-height:42vh;height:auto;display:block;object-fit:contain}
+#previewContent pre{font:13px/1.6 Plex,monospace;max-height:260px;overflow:auto;background:#080a09;border:1px solid var(--soft);border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+@media(max-width:560px){
+  #workspace{height:clamp(365px,51svh,540px)}
+  #tabs{scroll-margin-top:78px}
+}

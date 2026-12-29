@@ -1,3 +1,4 @@
+import {pixelReview} from './pixel-review.js'
 import {mediaFields} from './media-fields.js'
 import {documentFields} from './document-fields.js'
 import {messageFields} from './message-fields.js'
@@ -27,6 +28,14 @@ async function qrPixels(file,bytes,width,height){
       ctx.fillRect(0,0,w,h)
       ctx.drawImage(bitmap,0,0,w,h)
       pixels={width:w,height:h,data:ctx.getImageData(0,0,w,h).data}
+      if(!gif){
+        const sw=surface.width=Math.min(bitmap.width,768),sh=surface.height=Math.min(bitmap.height,768)
+        ctx.fillStyle='#fff'
+        ctx.fillRect(0,0,sw,sh)
+        ctx.drawImage(bitmap,0,0,sw,sh,0,0,sw,sh)
+        pixels.bits=pixelReview(ctx.getImageData(0,0,sw,sh))
+      }
+      surface.width=surface.height=0
     }catch{}finally{bitmap?.close()}
   }
   return pixels
@@ -34,6 +43,7 @@ async function qrPixels(file,bytes,width,height){
 async function collectFields({file,total,bytes,tail,pixels,extension,width,height}){
   if(file)pixels=await qrPixels(file,bytes,width,height)
   const result={fields:[],limits:[],format:'',extensions:[]}
+  if(pixels?.bits)result.fields.push(pixels.bits)
   for(const reader of [mediaFields,documentFields,messageFields]){
     try{
       const item=await reader(bytes,total,extension,tail,pixels,decodeQr)
@@ -67,7 +77,7 @@ export function inspectSheet(file,report,{signal,timeout=8000}={}){
     }
     const fail=()=>end(fallback('Leitor indisponível ou interrompido. Os campos não foram verificados.'))
     try{
-      const code=[mediaFields,documentFields,messageFields,decodeQr,qrPixels,collectFields].map(fn=>fn.toString()).join('\n')+
+      const code=[pixelReview,mediaFields,documentFields,messageFields,decodeQr,qrPixels,collectFields].map(fn=>fn.toString()).join('\n')+
         '\nonmessage=async e=>{try{postMessage(await collectFields(e.data))}catch{postMessage(null)}}'
       url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
       worker=new Worker(url)

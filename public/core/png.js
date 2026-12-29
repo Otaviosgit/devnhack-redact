@@ -1,5 +1,5 @@
 // Perfil de saída deliberadamente pequeno. Nenhum byte de um contêiner de entrada
-// é passado ao codificador. A única fonte são linhas de pixels opacos do editor.
+// é passado ao codificador. Campos de texto são reconstruídos somente após escolha explícita.
 const signature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1
@@ -49,7 +49,19 @@ export function block(name, data) {
   return bytes
 }
 
-export async function writePNG(canvas) {
+function records(fields) {
+  requirePNG(Array.isArray(fields) && fields.length <= 128)
+  const seen = new Set()
+  return fields.map(({code, value, retain}) => {
+    requirePNG(retain === true && /^img\.[a-z0-9_.-]{1,60}$/i.test(code) && !seen.has(code))
+    requirePNG(typeof value === 'string' && value.length > 0 && value.length <= 160 &&
+      !/[\p{Cc}\p{Cf}\p{Cs}<>]/u.test(value))
+    seen.add(code)
+    return new TextEncoder().encode('Redact ' + code + '\0\0\0\0\0' + value)
+  })
+}
+
+export async function writePNG(canvas, retained = []) {
   const { width, height } = canvas
   const header = new Uint8Array(13)
   const view = new DataView(header.buffer)
@@ -81,7 +93,7 @@ export async function writePNG(canvas) {
   })
   const compressed = source.pipeThrough(new CompressionStream('deflate'))
   const data = new Uint8Array(await new Response(compressed).arrayBuffer())
-  return new Blob([signature, block('IHDR', header), block('IDAT', data),
+  return new Blob([signature, block('IHDR', header), ...records(retained).map(bytes => block('iTXt', bytes)), block('IDAT', data),
     block('IEND', new Uint8Array())], { type: 'image/png' })
 }
 
@@ -124,17 +136,23 @@ export async function readRows(blob, passes, onRow) {
 
 // O leitor de saída aceita somente o perfil produzido aqui, com um único IDAT.
 // Além de ler os bytes RGB, testa o decodificador que consumirá o arquivo.
-export async function verifyPNG(blob, width, height, checkRow) {
+export async function verifyPNG(blob, width, height, checkRow, retained = []) {
   requirePNG(blob instanceof Blob && blob.size <= 40 * 1024 * 1024)
   const bytes = new Uint8Array(await blob.arrayBuffer())
   const blocks = [...chunks(bytes)]
-  requirePNG(blocks.map(chunk => chunk.type).join() === 'IHDR,IDAT,IEND')
+  const expected = records(retained)
+  requirePNG(blocks.length === expected.length + 3 && blocks[0].type === 'IHDR' &&
+    blocks.at(-2).type === 'IDAT' && blocks.at(-1).type === 'IEND')
+  for (const [index, value] of expected.entries()) {
+    const {type, data} = blocks[index + 1]
+    requirePNG(type === 'iTXt' && value.length === data.length && value.every((b, i) => b === data[i]))
+  }
   const header = blocks[0].data
   requirePNG(header.length === 13)
   const view = new DataView(header.buffer, header.byteOffset, 13)
   requirePNG(view.getUint32(0) === width && view.getUint32(4) === height)
   requirePNG([8, 2, 0, 0, 0].every((value, index) => header[8 + index] === value))
-  const content = blob.slice(blocks[1].start + 8, blocks[1].end - 4)
+  const content = blob.slice(blocks.at(-2).start + 8, blocks.at(-2).end - 4)
   await readRows(content, [{ stride: 1 + width * 3, height }], (row, y) => {
     requirePNG(row[0] === 0)
     checkRow(row.subarray(1), y)

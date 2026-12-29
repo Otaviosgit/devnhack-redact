@@ -7,7 +7,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 const contains=(a,p)=>p.x>=a.x && p.x<a.x+a.w && p.y>=a.y && p.y<a.y+a.h
 export const intersects=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h
 const between=(p,q)=>({x:Math.floor(Math.min(p.x,q.x)),y:Math.floor(Math.min(p.y,q.y)),w:Math.max(1,Math.ceil(Math.max(p.x,q.x))-Math.floor(Math.min(p.x,q.x))),h:Math.max(1,Math.ceil(Math.max(p.y,q.y))-Math.floor(Math.min(p.y,q.y)))})
-export const edits=job=>({crop:job.crop,notes:job.items.filter(i=>i.note),masks:job.items.filter(i=>!i.note&&i.state==='on')})
+export const edits=job=>({crop:job.crop,reduceBits:job.reduceBits,notes:job.items.filter(i=>i.note),masks:job.items.filter(i=>!i.note&&i.state==='on')})
 
 export function board({get,commit,selection,style,notify,edit,remove,apply}) {
   const view=by('view'),sheet=by('sheet'),overlay=by('overlay'),workspace=by('workspace'),context=by('context')

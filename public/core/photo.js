@@ -222,6 +222,15 @@ export async function inspectPhoto(file, { signal, timestamp } = {}) {
     pngText(type, data) {
       const end = data.subarray(0, 80).indexOf(0)
       const keyword = end > 0 ? String.fromCharCode(...data.subarray(0, end)).toLowerCase() : ''
+      // Texto reconstruído não comprova o tipo ou a origem do campo da captura.
+      if (type === 'iTXt' && keyword.startsWith('redact img.')) {
+        const name = keyword.split('.').at(-1)
+        const key = ({make:'device',model:'device',author:'author',creator:'author',copyright:'author',
+          software:'software',modified:'modified',capture:'capture',offset:'offset'})[name]
+        if (keys.includes(key)) mark(key,'declared')
+        gap('O PNG contém textos declarados. Confira os campos individuais na ficha detalhada.')
+        return
+      }
       const key = ['author', 'autor', 'copyright'].includes(keyword) ? 'author' :
         keyword === 'software' ? 'software' : null
       if (key && type === 'tEXt' && data.length > end + 1) mark(key, 'read')

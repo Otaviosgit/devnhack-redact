@@ -96,7 +96,7 @@ export function renderPhoto(facts, copy = null, batch = false, selected = false)
   details.append(node('p', 'As dimensões são as gravadas antes de aplicar a orientação. A ficha lê a estrutura, sem exibir os pixels ou as miniaturas.'))
   if (facts.groups.includes('ICC')) details.append(node('p', 'Um perfil de cor ICC, por si só, não indica risco.'))
   if (copy && (copy.partial || facts.partial)) {
-    details.append(node('p', 'A leitura ficou parcial. Nenhuma remoção foi confirmada pela ficha.'))
+    details.append(node('p', 'A leitura ficou parcial. Nenhuma remoção foi confirmada pela ficha resumida. Consulte também os campos individuais quando disponíveis.'))
   } else if (copy) {
     details.append(node('p', '“Retirado” indica um campo lido na origem e ausente na cópia. Verifique nomes, rostos e lugares visíveis. A imagem ainda pode identificar alguém.'))
   }

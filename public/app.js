@@ -1,3 +1,7 @@
+import {categories,fileJob,renderFileDesk,reviewFile} from './ui/privacy-desk.js'
+import {inspectPrivacy,signatureGroup,textName} from './core/privacy.js'
+import {fieldPicker,pixelPanel} from './ui/field-picker.js'
+import {canvasSample,pixelReview} from './core/pixel-review.js'
 import {compareCopies} from './ui/compare.js'
 import {openImage,drawMask,drawNote,renderImage} from './core/image.js'
 import {detectText,sanitizeText,textLimit} from './core/text.js'
@@ -37,7 +41,7 @@ function notify(message) {
   $('toast').textContent=message;$('toast').hidden=false
   timer=setTimeout(()=>{$('toast').hidden=true;$('toast').textContent=''},4500)
 }
-const downloads=downloadDesk({notify,modal,editPhoto,clearSession:()=>$('clear').click()})
+const downloads=downloadDesk({notify,modal,editPhoto,editFile,showFamily,clearSession:()=>$('clear').click()})
 const dialog=$('modal')
 function modal(title,{wide=false}={}) {
   editor.endIntro()
@@ -76,7 +80,7 @@ if('serviceWorker' in navigator&&!bundled) {
 function help(kind) {
   const {body}=modal({privacy:'Privacidade e uso offline',help:'Como usar o Redact',keys:'Atalhos de teclado',inspectHelp:'Como revisar'}[kind])
   function part(title,text) {body.append(el('h3','',title),el('p','',text))}
-  if(kind==='keys')part('Alt + 1, 2, 3 ou 4','Proteger imagem, verificar arquivo, verificar link ou conferir a cópia.')
+  if(kind==='keys')part('Alt + 1, 2, 3 ou 4','Proteger arquivo, verificar arquivo, verificar link ou conferir a cópia.')
   if(mode==='downloads'&&kind==='keys'){
     part('Ctrl + O','Selecionar um arquivo para a triagem local.')
     part('Enter','Verificar o link ou comparar o SHA-256 no campo em foco.')
@@ -108,7 +112,7 @@ function help(kind) {
     part('OCR local','O leitor procura padrões em texto horizontal com bom contraste. Confira as bordas de cada tarja. Fotos, texto pequeno e fontes diferentes podem gerar erros ou omissões.')
     part('Revise o restante','Procure nomes, rostos, endereços, códigos QR, caminhos e outros detalhes visíveis. Uma anotação não substitui uma tarja.')
   }else{
-    part('1. Abra ou cole','Arraste um PNG, JPEG ou WebP estático, com até 40 MiB, 12.582.912 pixels e 8192 px por lado. Para textos, use a aba Texto e código ou cole um log. O exemplo é fictício.')
+    part('1. Abra ou cole','Arraste um arquivo para a categoria correspondente. A proteção de mídia, documentos e outros formatos aceita até 32 MiB e depende da estrutura encontrada. Para editar pixels, use PNG, JPEG ou WebP estático, com até 40 MiB, 12.582.912 pixels e 8192 px por lado. Para textos, use a aba Texto e código ou cole um log. O exemplo é fictício.')
     part('2. Proteja','Desenhe uma tarja ou use o OCR. Selecione uma área para mover, redimensionar ou trocar o estilo. No texto, confira as substituições e selecione trechos extras. O lote aceita até 20 arquivos.')
     part('3. Confira a cópia','Verifique a versão final e revise o que ficou visível antes de copiar ou baixar. O original é preservado.')
     const actions=$('dialogActions')
@@ -119,15 +123,17 @@ function help(kind) {
 for(const id of ['help','keys','privacy','inspectHelp'])on(id,()=>help(id))
 
 // O documento em edição nunca é serializado em uma URL ou em armazenamento.
+let family='images',reading=null
+const otherJobs=new Map()
 let mode='image',imageJob=null,textJob,queue=[],batchJob=null,selectedId=null
 let currentStyle='solid',section='content',pageSize=60,loadToken=0,scan=null
-const current=()=>batchJob||(mode==='image'?imageJob:mode==='text'?textJob:null)
+const current=()=>batchJob||(mode==='image'?imageJob:mode==='text'?textJob:mode==='files'?otherJobs.get(family):null)
 const activeImage=()=>mode==='image'?current():null
 const shown=j=>j.items.filter(a=>a.state!=='ignored'&&(j.kind==='text'||intersects(j.crop,a)))
 const withId=a=>({...a,id:crypto.randomUUID()})
 const newJob=kind=>({kind,items:[],past:[],future:[],scanned:false,demo:false,output:null})
 function imageDoc(source,demo=false) {
-  const doc={...newJob('image'),source,demo,crop:{x:0,y:0,w:source.width,h:source.height}}
+  const doc={...newJob('image'),keep:[],reduceBits:false,source,demo,crop:{x:0,y:0,w:source.width,h:source.height}}
   if(demo)doc.items=source.findings.map((v,i)=>withId({...v,state:i===2?'pending':'on',style:i===1?'matrix':'solid'}))
   return doc
 }
@@ -142,7 +148,7 @@ const editor=board({
     return selectedId
   }
 })
-const stateOf=j=>({items:j.items.map(a=>({...a})),text:j.text,crop:j.crop,scanned:j.scanned,demo:j.demo})
+const stateOf=j=>({keep:j.keep?.slice(),reduceBits:j.reduceBits,items:j.items.map(a=>({...a})),text:j.text,crop:j.crop,scanned:j.scanned,demo:j.demo})
 function push(stack,j) {
   stack.push(stateOf(j))
   const limit=j.kind==='text'?Math.min(45,Math.floor(1100000/Math.max(j.text.length,1)),Math.floor(14000/Math.max(1,j.items.length))):45
@@ -182,33 +188,59 @@ function render(reset=false){
 function actions(){
   const j=current()
   $('undo').disabled=!j?.past.length;$('redo').disabled=!j?.future.length
-  $('verify').disabled=!!scan||(mode==='batch'?!queue.length||queue.some(j=>!j.output):!j||mode==='text'&&(!j.text||!!j.error))
+  $('verify').disabled=!!scan||(mode==='files'?!j?.selected.length:mode==='batch'?!queue.length||queue.some(j=>!j.output):!j||mode==='text'&&(!j.text||!!j.error))
   $('identity').replaceChildren()
   if(mode==='batch')$('identity').textContent=queue.filter(j=>j.output).length+' de '+queue.length+' verificados'
+  else if(mode==='files')$('identity').textContent=batchJob?'Arquivo '+(queue.indexOf(j)+1)+' de '+queue.length:j?.sheet.format||categories[family][0]
   else if(j?.demo){
     $('identity').innerHTML=icon(mode==='image'?'file-image':'file-text')
     $('identity').append(mode==='image'?'perfil-exemplo.png':'exemplo.log',el('span','tag','Exemplo'))
   }else if(batchJob)$('identity').textContent='Arquivo '+(queue.indexOf(j)+1)+' de '+queue.length
   else $('identity').textContent=mode==='text'?'Texto, código ou log':j?'Imagem local':'PNG, JPEG ou WebP'
   $('open').querySelector('span').textContent=mode==='batch'?'Adicionar':phone.matches?'Abrir':'Abrir arquivo'
-  $('verify').querySelector('span').textContent=mode==='batch'?'Baixar ZIP':batchJob?'Verificar':phone.matches?'Exportar':'Verificar e exportar'
+  $('verify').querySelector('span').textContent=mode==='batch'?'Baixar ZIP':mode==='files'?(phone.matches?'Conferir':'Conferir a cópia'):batchJob?'Verificar':phone.matches?'Exportar':'Verificar e exportar'
 }
 phone.onchange=actions
+function showFamily(key){
+  all('[data-family]').forEach(b=>pressed(b,b.dataset.family===key))
+}
+function selectCategory(key){
+  if(mode==='downloads')return downloads.category(key)
+  family=key
+  change(key==='images'?(otherJobs.has(key)?'files':'image'):key==='text'?'text':'files')
+}
 function change(next,member=null,intro=false){
+  reading?.abort()
   stopScan();loadToken++
+  if(member?.family)family=member.family
+  if(next==='image')family='images'
+  if(next==='text')family='text'
   batchJob=member;mode=next;section='content';selectedId=null;pageSize=60;currentStyle='solid'
-  all('[data-mode]').forEach(b=>pressed(b,b.dataset.mode===(member?'batch':mode)))
+  pressed(document.querySelector('nav [data-mode=image]'),mode!=='downloads')
+  const batchButton=document.querySelector('[data-mode=batch]')
+  batchButton.title=mode==='downloads'?'Escolher até 20 arquivos para verificar':'Proteger arquivos em lote'
+  pressed(batchButton,mode==='batch'||!!member)
+  showFamily(mode==='downloads'||mode==='batch'?'':family)
   $('downloads').hidden=mode!=='downloads'
   document.querySelector('.bar').hidden=mode==='downloads'
   $('dropCover').lastChild.textContent=mode==='downloads'?'Solte para verificar':'Solte para abrir localmente'
   if(mode!=='downloads')downloads.leave()
   else downloads.activate(false)
-  $('desk').hidden=mode==='batch'||mode==='downloads';$('batch').hidden=mode!=='batch'
+  $('fileDesk').hidden=mode!=='files'
+  $('fileDesk').replaceChildren()
+  if(mode==='files'){
+    const job=current()
+    renderFileDesk($('fileDesk'),family,job,{choose,actions,editor:()=>change('image'),check:()=>{
+      change('downloads')
+      downloads.receive([job.file])
+    }})
+  }
+  $('desk').hidden=mode==='batch'||mode==='downloads'||mode==='files';$('batch').hidden=mode!=='batch'
   $('workspace').hidden=mode!=='image';$('writer').hidden=mode!=='text'
   $('open').hidden=!!member;$('backBatch').hidden=!member
   $('mobileDemo').hidden=!!member||!current()
   $('mobileDemo').textContent=current()?.demo?'Exemplo fictício':'Usar exemplo'
-  document.querySelector('.history').hidden=mode==='batch'
+  document.querySelector('.history').hidden=mode==='batch'||mode==='files'
   $('tabs').hidden=mode==='text'
   $('panel').scrollTop=0
   $('items').scrollTop=0
@@ -221,7 +253,9 @@ function change(next,member=null,intro=false){
   if(smallScreen())scrollTo(0,0)
 }
 const smallScreen=()=>phone.matches
-all('[data-mode]').forEach(b=>b.onclick=()=>change(b.dataset.mode))
+all('nav [data-mode]').forEach(b=>b.onclick=()=>change(b.dataset.mode))
+document.querySelector('[data-mode=batch]').onclick=()=>mode==='downloads'?downloads.choose():change('batch')
+all('[data-family]').forEach(b=>b.onclick=()=>selectCategory(b.dataset.family))
 on('navLink',()=>{
   if(mode!=='downloads')change('downloads')
   downloads.activate(true)
@@ -331,32 +365,40 @@ function item(a){
 function metadata(j){
   const box=$('metadata');box.replaceChildren()
   if(!j)return box.append(el('p','','Abra uma imagem para inspecionar os metadados.'))
-  const {format,width,height,metadata,warnings}=j.source
-  box.append(el('h3','','Dados da imagem'),el('p','mono',format+' · '+width+' × '+height+' px'))
+  const {format,width,height,metadata,warnings,fields=[]}=j.source
+  box.append(el('h3','','O que vai junto com a imagem?'),el('p','mono',format+' · '+width+' × '+height+' px'))
+  function update(fn){
+    push(j.past,j)
+    j.future.length=0
+    fn()
+    j.output=null
+    actions()
+  }
+  if(fields.length)box.append(fieldPicker(fields,{
+    image:true,chosen:fields.filter(f=>f.retain&&!j.keep.includes(f.code)).map(f=>f.code),
+    change:ids=>update(()=>{j.keep=fields.filter(f=>f.retain&&!ids.includes(f.code)).map(f=>f.code)})
+  }))
+  else box.append(el('p','',metadata.length?'Os blocos identificados serão descartados.':'Nenhum campo opcional reconhecido.'))
+  for(const w of [...warnings,...(j.source.fieldLimits||[])])box.append(el('p','warn',w))
+  box.append(el('p','','Use Verificar e exportar para comparar a cópia com o original. Dimensões e conteúdo visível podem identificar pessoas.'))
   if(j.source.photo){
     const facts=renderPhoto(j.source.photo)
     facts.open=true
     box.append(facts)
   }
-  box.append(el('h3','','Campos opcionais'))
-  if(!metadata.length)box.append(el('p','','Nenhum campo opcional reconhecido.'))
-  for(const {label,detail} of metadata){
-    const part=el('section');part.append(el('strong','',label),el('p','',detail));box.append(part)
-  }
-  for(const w of warnings)box.append(el('p','warn',w))
-  box.append(el('h3','','Na cópia'),el('p','','O PNG será refeito a partir dos pixels, sem copiar os campos opcionais ou miniaturas da origem. Dimensões e conteúdo visível permanecem.'))
-  box.append(el('h3','','Limites da inspeção'),el('p','','São examinados os blocos do arquivo e campos conhecidos, sem exibir valores pessoais. Dados ocultos nos pixels e o significado da cena não são avaliados.'))
+  if(metadata.length)box.append(el('p','mono','Grupos · '+metadata.map(f=>f.label).join(' · ')))
+  box.append(pixelPanel(j.source,j,checked=>update(()=>{j.reduceBits=checked;editor.paint()})))
 }
 function panel(){
   const j=current(),img=mode==='image',list=j?shown(j):[],hasPending=list.some(a=>a.state==='pending')
   $('total').textContent=list.filter(a=>!a.note).length
-  $('metaTotal').textContent=img&&j?j.source.metadata.length:0
+  $('metaTotal').textContent=img&&j?j.source.fields?.length||j.source.metadata.length:0
   for(const id of ['content','meta'])pressed($(id),section===id)
   $('metadata').hidden=section==='content';$('findings').hidden=section==='meta'
-  $('styles').hidden=!img||!j
+  $('styles').hidden=!img||!j||section==='meta'
   $('items').replaceChildren()
   $('metadata').replaceChildren()
-  if(mode==='batch'||mode==='downloads')return
+  if(mode==='batch'||mode==='downloads'||mode==='files')return
   if(section==='meta')return metadata(j)
   $('ocr').hidden=!img;$('ocr').disabled=!j
   if(!scan)$('ocr').innerHTML=icon('scan-text')+'Detectar com OCR'
@@ -501,10 +543,10 @@ function paintBatch(){
   const list=$('queue')
   list.replaceChildren()
   queue.forEach((job,i)=>{
-    const image=job.kind==='image'
+    const image=job.kind==='image',other=job.kind==='files'
     const row=el('div','find')
     const name=el('span')
-    name.append(el('b','',(image?'Imagem ':'Texto ')+String(i+1).padStart(2,'0')),el('small','',job.output?'Cópia verificada':image?job.source.width+' × '+job.source.height+' px':job.text.length+' caracteres'))
+    name.append(el('b','',(image?'Imagem ':other?(job.sheet.format||'Arquivo')+' ':'Texto ')+String(i+1).padStart(2,'0')),el('small','',job.output?'Cópia verificada':other?job.selected.length?'Revisar campos':job.sheet.fields.some(f=>f.removable)?'Selecione campos':'Só leitura · retire do lote para baixar o ZIP':image?job.source.width+' × '+job.source.height+' px':job.text.length+' caracteres'))
     const open=()=>change(job.kind,job)
     const main=el('button','locate')
     main.innerHTML=icon(job.output?'circle-check':image?'file-image':'file-text')
@@ -516,11 +558,15 @@ function paintBatch(){
   })
 }
 function dispose(j){
-  if(j?.source)j.source.canvas.width=j.source.canvas.height=0
+  if(j?.source?.canvas)j.source.canvas.width=j.source.canvas.height=0
   if(j){j.past=[];j.future=[];j.items=[];j.text='';j.output=null}
 }
 function replace(j){
-  if(j.kind==='text'){dispose(textJob);textJob=j}
+  if(j.kind==='files'){
+    family=j.family
+    dispose(otherJobs.get(family))
+    otherJobs.set(family,j)
+  }else if(j.kind==='text'){dispose(textJob);textJob=j}
   else{dispose(imageJob);imageJob=j}
   change(j.kind)
 }
@@ -538,38 +584,44 @@ async function loadDemo(first=false){
   else await load()
 }
 for(const id of ['demo','mobileDemo'])on(id,()=>loadDemo())
-const allowedText=/\.(txt|log|md|jsonl?|csv|tsv|ya?ml|xml|html?|css|jsx?|tsx?|mjs|cjs|py|rb|go|rs|php|sh|sql|swift|java|c|cpp|h|cs|ps1|conf|ini|env|toml)$/i
 function choose(){
   if(mode==='downloads')return downloads.choose()
-  $('input').accept=mode==='image'?'image/png,image/jpeg,image/webp':mode==='text'?'text/*,.txt,.log,.md,.json,.js,.ts,.py,.env,.yml,.csv,.sql,.html,.css,.xml,.sh,.conf,.ini':''
+  $('input').removeAttribute('accept')
   $('input').click()
 }
 for(const id of ['open','choose','addBatch'])on(id,choose)
-async function photoDoc(file){
+async function photoDoc(file,signal){
   const source=await openImage(file)
-  try{source.photo=await inspectPhoto(file)}catch{}
+  try{
+    signal?.throwIfAborted()
+    source.photo=await inspectPhoto(file,{signal})
+    const facts=await inspectPrivacy(file,{signal,validPng:true})
+    source.fields=facts.fields.filter(f=>!f.code.startsWith('pixel.'))
+    source.fieldLimits=[...facts.limits,...(facts.failed?[facts.failed]:[])]
+    source.pixelFacts=[...facts.fields.filter(f=>f.code.startsWith('pixel.')),pixelReview(canvasSample(source.canvas))]
+  }catch{
+    if(signal?.aborted){source.canvas.width=source.canvas.height=0;signal.throwIfAborted()}
+    source.warnings.push('A leitura detalhada ficou incompleta. A cópia descarta os blocos originais.')
+  }
   if(!source.photo)source.warnings.push('Não foi possível conferir todos os metadados do original.')
   return imageDoc(source)
 }
 async function editPhoto(file,stillCurrent){
-  if(busy||dialog.open||mode!=='downloads')return
-  const token=++loadToken
-  busy=true
-  $('editPhoto').disabled=true
-  try{
-    const doc=await photoDoc(file)
-    if(token!==loadToken||!stillCurrent()||dialog.open){dispose(doc);return}
-    insert(doc)
-    if(mode==='image')$('overlay').focus({preventScroll:true})
-  }catch{
-    if(token===loadToken&&stillCurrent())notify('O editor não conseguiu abrir esta imagem. Confira a estrutura, o tamanho e a origem.')
-  }finally{
-    busy=false
-    $('editPhoto').disabled=false
-  }
+  await editFile(file,stillCurrent)
+  if(mode==='image'&&!dialog.open)$('overlay').focus({preventScroll:true})
 }
-async function read(file){
-  if(file.type.startsWith('text/')||allowedText.test(file.name)){
+async function editFile(file,stillCurrent){
+  if(busy||dialog.open||mode!=='downloads'||!stillCurrent())return
+  await receive([file],stillCurrent)
+}
+async function read(file,signal){
+  if(!file.size)throw Error('Arquivo vazio.')
+  const bytes=new Uint8Array(await file.slice(0,4096).arrayBuffer())
+  signal.throwIfAborted()
+  const kind=signatureGroup(bytes)
+  if(kind==='raster')return photoDoc(file,signal)
+  if(/\.(?:png|jpe?g|webp)$/i.test(file.name))throw Error('A assinatura não corresponde à imagem. Mantenha o original fechado e use Verificar arquivo para investigar.')
+  if(!kind&&!/\.(eml|vcf|vcard|ics|svg)$/i.test(file.name)&&(file.type.startsWith('text/')||textName.test(file.name))){
     if(file.size>4*textLimit)throw Error('Arquivo de texto muito grande.')
     let text
     try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n')}
@@ -577,49 +629,55 @@ async function read(file){
     if(!text)throw Error('O arquivo de texto está vazio.')
     return textDoc(text)
   }
-  return photoDoc(file)
+  return fileJob(file,signal)
 }
 function insert(j){
-  const old=j.kind==='image'?imageJob:textJob
-  if(old&&!(old.demo&&!old.past.length)&&(old.kind==='image'||old.text)){
+  const old=j.kind==='image'?imageJob:j.kind==='files'?otherJobs.get(j.family):textJob
+  if(old&&!(old.demo&&!old.past.length)&&(old.kind!=='text'||old.text)){
     ask('Substituir edição?', 'A edição atual será descartada. O arquivo original permanecerá intacto.','Substituir',()=>replace(j))
   }else replace(j)
 }
 let busy=false
-async function receive(files) {
+async function receive(files,fromCheck=null) {
   if(!files.length||dialog.open||batchJob)return
-  if(mode==='downloads')return downloads.receive(files)
+  if(mode==='downloads'&&!fromCheck)return downloads.receive(files)
   if(busy)return
   const many=mode==='batch'||files.length>1
   stopScan();panel();actions()
   if(many&&queue.length+files.length>20)return notify('O lote aceita até 20 arquivos.')
   const token=++loadToken
   busy=true
-  if(many)notify('Abrindo arquivos no dispositivo…')
-  const failed=[]
+  const ctrl=reading=new AbortController()
+  $('localReading').hidden=false
+  const failed=[],pending=[]
   try{
     for(const [i,file] of files.entries()){
       try{
-        const doc=await read(file)
-        if(token!==loadToken){dispose(doc);return}
+        const doc=await read(file,ctrl.signal)
+        if(token!==loadToken||dialog.open||fromCheck&&!fromCheck()){dispose(doc);return}
         if(!many){insert(doc);return}
         const area=j=>j.kind==='image'?j.source.width*j.source.height:0
-        if(queue.reduce((n,j)=>n+area(j),area(doc))>25165824){dispose(doc);throw Error('O lote ultrapassa 25 milhões de pixels.')}
-        queue.push(doc)
+        if([...queue,...pending].reduce((n,j)=>n+area(j),area(doc))>25165824){dispose(doc);throw Error('O lote ultrapassa 25 milhões de pixels.')}
+        pending.push(doc)
       }catch(e){
         if(token!==loadToken)return
         const msg=e.constructor===Error||e instanceof RangeError||e instanceof TypeError?e.message:'Não foi possível abrir o arquivo.'
         failed.push((many?'Item '+(i+1)+' · ':'')+msg)
       }
     }
-    if(many&&token===loadToken){change('batch');notify('Arquivos no lote · '+queue.length)}
+    if(many&&token===loadToken){queue.push(...pending.splice(0));change('batch');notify('Arquivos no lote · '+queue.length)}
     if(failed.length){
       const {body,actions}=modal('Não foi possível abrir')
       for(const error of failed)body.append(el('p','',error))
       actions.append(button('Entendi','btn primary',close))
     }
-  }finally{busy=false}
+  }finally{
+    for(const doc of pending)dispose(doc)
+    busy=false
+    if(reading===ctrl){reading=null;$('localReading').hidden=true}
+  }
 }
+on('stopReading',()=>{reading?.abort();loadToken++;$('localReading').hidden=true;notify('Leitura cancelada.')})
 $('input').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';receive(files)}
 window.addEventListener('dragover',e=>{
   e.preventDefault()
@@ -646,7 +704,8 @@ function clear(){
   stopScan();loadToken++
   for(const url of urls)URL.revokeObjectURL(url)
   urls.clear()
-  for(const j of [imageJob,textJob,...queue])dispose(j)
+  for(const j of [imageJob,textJob,...otherJobs.values(),...queue])dispose(j)
+  otherJobs.clear()
   queue=[];imageJob=null;batchJob=null;textJob=textDoc()
   $('input').value='';$('original').value='';$('result').replaceChildren()
   $('dialogBody').replaceChildren();$('dialogActions').replaceChildren()
@@ -671,9 +730,13 @@ on('verify',async()=>{
     return
   }
   if(mode==='image'&&editor.hasDraft())return notify('Aplique a área em edição ou cancele a seleção antes de exportar.')
+  if(mode==='files'){
+    const job=current()
+    return reviewFile(job,{modal,close,save,accept:batchJob?output=>{job.output=output;change('batch');notify('Cópia verificada e adicionada ao lote.')}:null})
+  }
   const j=current(),list=shown(j)
   await review({
-    kind:j.kind,source:j.source,scanned:j.scanned,pending:list.filter(a=>a.state==='pending'),
+    kind:j.kind,source:j.source,keep:j.keep,reduceBits:j.reduceBits,scanned:j.scanned,pending:list.filter(a=>a.state==='pending'),
     ignored:j.items.filter(a=>a.state==='ignored').length,
     ...(j.kind==='image'?edits(j):{text:j.text,ranges:list})
   },{modal,close,notify,save,addToBatch:batchJob?output=>{j.output=output;change('batch');notify('Cópia verificada e adicionada ao lote.')}:null})
