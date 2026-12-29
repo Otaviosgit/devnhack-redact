@@ -22,7 +22,7 @@ const messages = {
 
 function finding(key) {
   const [level, title, detail] = messages[key]
-  return level === 'limit' ? {level, title, detail, partial:true} : {level, title, detail}
+  return level === 'limit' ? {level, code:'zip.'+key, title, detail, partial:true} : {level, code:'zip.'+key, title, detail}
 }
 
 function examineName(raw, flags, marks, signals) {

@@ -2,6 +2,7 @@ import {icon} from './icons.js'
 import {renderLinkSafety} from './link-safety.js'
 import {modes} from '../core/catalog.js'
 import {clamSupported} from './clamav.js'
+import {assistantTrial} from '../core/assistant.js'
 
 function el(tag,text='',cls=''){
   const item=document.createElement(tag)
@@ -18,7 +19,7 @@ function action(label,handler,cls='btn'){
 
 // Uma camada do trabalho atual. A configuração é compartilhada com a Central,
 // sem mover seus controles, refazer a análise ou copiar o objeto em análise.
-export function openSettings({modal,control,safety}){
+export function openSettings({modal,control,safety,decision}){
   const {body,actions}=modal('Configurações',{wide:true})
   const dialog=body.closest('dialog')
   const root=el('div','','settings-view')
@@ -30,7 +31,7 @@ export function openSettings({modal,control,safety}){
   root.append(menu,panel)
   body.append(root)
   const buttons=[]
-  let update,state,stopLists
+  let update,state,stopSection
   function part(title,text){
     const p=el('p',text)
     panel.append(el('h3',title),p)
@@ -58,7 +59,7 @@ export function openSettings({modal,control,safety}){
     panel.append(el('h3','Central de fontes'))
     const holder=el('div')
     panel.append(holder)
-    stopLists=renderLinkSafety(holder,safety)
+    stopSection=renderLinkSafety(holder,safety)
     part('Links e domínios','A Public Suffix List, incluindo a seção privada, separa o domínio do restante do endereço. Cópia de 23/12/2026, sem consulta de DNS. Ela não confirma o registro nem a identidade do site.')
     part('Portais independentes','ICANN Lookup e Google Transparency Report são opções manuais. Em edições conectadas, você pode autorizar a abertura de um portal vazio. O HTML portátil e o modo offline estrito não abrem portais. A pesquisa é por sua conta. O Redact não recebe a resposta.')
     update=s=>{
@@ -78,7 +79,7 @@ export function openSettings({modal,control,safety}){
     const feedback=el('p','','settings-status')
     feedback.setAttribute('role','status')
     panel.append(group,feedback)
-    part('Importação e histórico','Em Downloads, selecione Arquivo e abra Base assinada e histórico. Você pode importar um pacote já verificado pela assinatura do Redact ou exportar as regras para outro dispositivo. Trocar de entrada descarta o relatório aberto.')
+    part('Importação e histórico','Em Verificar arquivo, abra Base assinada e histórico. Você pode importar um pacote já verificado pela assinatura do Redact ou exportar as regras para outro dispositivo. Trocar de entrada descarta o relatório aberto.')
     auto.disabled=strict.disabled=true
     update=s=>{
       label.textContent=s.serial?'Assinatura verificada · nº '+s.serial+' · emissão em '+new Date(s.issued).toLocaleDateString('pt-BR')+'. Uma base emitida há mais de 30 dias gera um aviso de cobertura parcial.':'Não foi possível confirmar a assinatura da base.'
@@ -93,13 +94,51 @@ export function openSettings({modal,control,safety}){
   function ai(){
     part('Explicações locais','Os textos são escolhidos a partir de sinais observados. Por exemplo, se um PDF indica proteção por senha, o Redact avisa que pode haver partes inacessíveis.')
     part('IA externa desativada','Esta edição não integra serviços de IA, não pede chaves e não usa arquivos para treinar modelos. Nenhuma conta ou assinatura é necessária para analisar.')
+    let trial=assistantTrial(decision)
+    const preview=part(trial.sample?'Simulação local · exemplo fictício':'Simulação local · prévia da análise',
+      'Somente os códigos abaixo entram no simulador deste dispositivo. Eles indicam o tipo de alerta. Nenhum arquivo, endereço, valor privado ou hash é enviado. A simulação é gratuita e não muda a análise.')
+    const list=el('ul')
+    list.id='assistantPreview'
+    for(const label of trial.preview)list.append(el('li',label))
+    const group=el('div','','preference-choices')
+    const result=el('p','','settings-status')
+    result.id='assistantResult'
+    result.setAttribute('role','status')
+    const allow=action('Simular uma vez',async()=>{
+      const active=trial
+      if(!active||allow.disabled)return
+      result.textContent='Simulação em andamento…'
+      cancel.hidden=false
+      cancel.focus()
+      allow.disabled=true
+      const response=await active.confirm()
+      if(trial!==active)return
+      allow.disabled=false
+      if(document.activeElement===cancel)allow.focus()
+      cancel.hidden=true
+      result.textContent=response.state==='ready'?
+        (active.sample?'Exemplo fictício. ':'Simulação local. ')+response.text+' Isso não garante segurança.':
+        response.state==='cancelled'?'Simulação cancelada. A análise local foi preservada.':
+        'Sem resposta válida do simulador. A análise local foi preservada.'
+      trial=assistantTrial(decision)
+      list.replaceChildren(...trial.preview.map(label=>el('li',label)))
+    })
+    allow.id='assistantOnce'
+    preview.id='assistantNotice'
+    allow.setAttribute('aria-describedby','assistantNotice assistantPreview')
+    const cancel=action('Cancelar',()=>trial?.cancel())
+    cancel.id='assistantCancel'
+    cancel.hidden=true
+    group.append(allow,cancel)
+    panel.append(list,group,result)
+    stopSection=()=>{trial?.cancel();trial=null}
   }
   const items=[['Privacidade','shield-check',privacy],['Fontes','layers',sources],['Regras','refresh-cw',rules],['IA','sparkles',ai]]
   function select(i){
     buttons.forEach((b,n)=>b.setAttribute('aria-pressed',i===n))
     panel.setAttribute('aria-labelledby',buttons[i].id)
-    stopLists?.()
-    stopLists=null
+    stopSection?.()
+    stopSection=null
     panel.replaceChildren()
     update=null
     items[i][2]()
@@ -116,7 +155,7 @@ export function openSettings({modal,control,safety}){
   }
   select(0)
   const stop=control.observePreferences(s=>{state=s;update?.(s)})
-  dialog.addEventListener('close',()=>{stop();stopLists?.()},{once:true})
+  dialog.addEventListener('close',()=>{stop();stopSection?.()},{once:true})
   actions.append(action('Voltar ao trabalho',()=>dialog.close()))
   buttons[0].focus()
 }

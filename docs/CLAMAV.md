@@ -1,6 +1,6 @@
 # ClamAV no navegador · Windows x64
 
-**Como experimentar** — Abra **Abrir Redact.exe** na pasta extraída. Em **Downloads → ClamAV local**, confira a base. Depois de escolher um arquivo ou usar o exemplo fictício, clique em **Verificar com ClamAV**. Ao terminar, use **Encerrar** na janela de controle. A análise não exige terminal, conta, assinatura de serviço ou chave de API.
+**Como experimentar** — Abra **Abrir Redact.exe** na pasta extraída. Em **Verificar arquivo → ClamAV local**, confira a base. Depois de escolher um arquivo ou usar o exemplo fictício, clique em **Verificar com ClamAV**. Ao terminar, use **Encerrar** na janela de controle. A análise não exige terminal, conta, assinatura de serviço ou chave de API.
 
 ![Relatório de um exemplo benigno com alerta de extensão dupla preservado depois da análise pelo antivírus](clamav.png)
 

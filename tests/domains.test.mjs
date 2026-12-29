@@ -63,7 +63,7 @@ async function fixture(t,{address=sample,external=false}={}){
   const context=await browser.newContext({viewport:{width:320,height:570},isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'})
   const unexpected=[]
   t.after(async()=>{await browser.close();assert.deepEqual(unexpected,[])})
-  const modules=['ui/domain-review.js','core/domains.js','assets/psl/list.js','domain.css','style.css']
+  const modules=['core/rdap.js','ui/domain-review.js','core/domains.js','assets/psl/list.js','domain.css','style.css']
   const html='<meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="domain.css"><button id="start">Consultar domínio</button><dialog id="modal" aria-labelledby="title"><h2 id="title"></h2><div id="dialogBody"></div><div id="dialogActions"></div></dialog>'
   let loaded=false
   await context.route('**/*',route=>{

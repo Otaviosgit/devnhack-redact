@@ -146,8 +146,8 @@ function routeWords(path) {
   return words
 }
 
-function finding(level, title, detail) {
-  return [{level, title, detail, scope:'open'}]
+function finding(level, code, title, detail) {
+  return [{level, code, title, detail, scope:'open'}]
 }
 
 const endsAt = (host, domain) => host === domain || host.endsWith('.' + domain)
@@ -157,7 +157,7 @@ const endsAt = (host, domain) => host === domain || host.endsWith('.' + domain)
 function brazilianScenarios(host, words, route) {
   const onHost = pattern => words.some(word => pattern.test(word))
   const has = pattern => onHost(pattern) || route.some(word => pattern.test(word))
-  const report = (strong, title, detail) => finding(strong ? 'danger' : 'warning', title, detail)
+  const report = (strong, code, title, detail) => finding(strong ? 'danger' : 'warning', code, title, detail)
   const fee = /^(?:taxa|taxas|taxacao|tarifa|tarifas|cobranca)$/
   const payment = /^(?:pix|boleto|pagar|pague|pagamento|transferir)$/
   const credential = /^(?:senha|token|codigo|otp|password)$/
@@ -172,41 +172,41 @@ function brazilianScenarios(host, words, route) {
 
   if (onHost(/^(?:entregas?|encomendas?|rastreio|rastrear|rastreamento|pacotes?|alfandega|aduana|aduaneira|remessa)$/) &&
       !endsAt(host,'correios.com.br') && (has(fee) || pressured && (paying || request))) {
-    return report(paying || secrets || pressured || request, 'Cobrança suspeita de entrega',
+    return report(paying || secrets || pressured || request, 'br.shipping', 'Cobrança suspeita de entrega',
       'O endereço associa uma entrega a uma cobrança ou pendência. Confira o rastreio diretamente no aplicativo da transportadora antes de pagar ou informar dados.')
   }
   const tax = onHost(/^(?:irpf(?:20\d\d)?|impostoderenda)$/)
   if (!government && (tax || onHost(/^cpf$/)) &&
       (pressured || has(fee) || has(/^restituicao$/) || tax && paying || secrets)) {
-    return report(paying || secrets || has(fee) || pressured && has(validate), 'Pressão para regularizar CPF ou imposto',
+    return report(paying || secrets || has(fee) || pressured && has(validate), 'br.tax', 'Pressão para regularizar CPF ou imposto',
       'O endereço combina CPF ou imposto de renda com uma pendência, cobrança ou restituição. Confira a situação nos canais da Receita Federal antes de informar dados ou fazer um Pix.')
   }
   if (!government && onHost(/^(?:ipva(?:20\d\d)?|cnh|multas?|detran(?:ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)?|senatran|licenciamento)$/) &&
       (pressured || paying || has(fee) || secrets || has(/^desconto$/))) {
-    return report(secrets || has(/^pix$/) || pressured && (paying || request || has(fee)), 'Cobrança ou bloqueio de trânsito',
+    return report(secrets || has(/^pix$/) || pressured && (paying || request || has(fee)), 'br.traffic', 'Cobrança ou bloqueio de trânsito',
       'O endereço relaciona documento, imposto ou multa de trânsito a uma cobrança, desconto ou bloqueio. Confira a pendência no portal do órgão do seu estado.')
   }
   if (!government && onHost(/^(?:inss|meuinss|fgts|bolsafamilia|cadunico|auxiliobrasil|abonosalarial|pispasep|valoresareceber|dinheiroesquecido)$/) &&
       (pressured || paying || has(fee) || secrets || has(/^(?:saque|sacar|resgate|resgatar|saldo|liberado|disponivel|antecipacao)$/))) {
-    return report(paying || secrets || has(fee) || request, 'Promessa ou bloqueio de benefício',
+    return report(paying || secrets || has(fee) || request, 'br.benefit', 'Promessa ou bloqueio de benefício',
       'O endereço sugere saque, cobrança ou liberação de valores. Procure o aplicativo do benefício por conta própria. Não pague para liberar dinheiro prometido.')
   }
   if (onHost(/^(?:central|suporte|atendimento|gerente)$/) &&
       onHost(/^(?:banco|bancari[ao]|internetbanking|cartao|antifraude|pix)$/) &&
       (secrets || has(validate) || has(/^(?:cancelar|cancelamento|desbloquear|desbloqueio)$/))) {
-    return report(secrets || pressured || has(/^cancelar$/), 'Possível falsa central bancária',
+    return report(secrets || pressured || has(/^cancelar$/), 'br.bank', 'Possível falsa central bancária',
       'O nome do servidor sugere atendimento financeiro e o endereço menciona acesso ou confirmação de dados. Não informe códigos. Use o telefone do cartão ou o aplicativo do banco.')
   }
   if (onHost(/^pix$/) && onHost(/^(?:comprovante|recibo)$/) &&
       (secrets || has(validate) || has(/^(?:baixar|abrir|download|visualizar|instalar|apk|exe|cpf)$/))) {
-    return report(secrets || has(/^(?:instalar|apk|exe|cpf|login)$/), 'Comprovante de Pix suspeito',
+    return report(secrets || has(/^(?:instalar|apk|exe|cpf|login)$/), 'br.receipt', 'Comprovante de Pix suspeito',
       'O endereço oferece um comprovante de Pix junto de uma ação de acesso, verificação ou download. Confira o crédito no extrato do banco antes de entregar um produto ou devolver dinheiro.')
   }
   const gift = onHost(/^(?:brinde|brindes|premio|sorteio|presente|amostra)$/)
   const sale = onHost(/^(?:loja|outlet|oferta|ofertas|promocao|blackfriday|liquidacao)$/)
   if (gift && (has(fee) || has(/^frete$/) || paying || secrets) ||
       sale && (has(fee) || has(/^pix$/) && onHost(/^(?:relampago|exclusivo|somente|apenas|imperdivel|gratis|urgente)$/))) {
-    return report(secrets || gift && (paying || has(fee)), 'Oferta com cobrança suspeita',
+    return report(secrets || gift && (paying || has(fee)), 'br.offer', 'Oferta com cobrança suspeita',
       'O endereço combina uma oferta ou prêmio com sinais de cobrança. Confira a promoção por outro canal e o nome de quem receberia o pagamento antes de transferir.')
   }
   return []
@@ -239,7 +239,7 @@ function detect(host, path) {
         service.endings.includes(labels.at(-1) + '.com')) continue
     const nested = service.endings.some(end => ('.' + host).includes('.' + end + '.'))
     if (nested) {
-      hits.push(...finding(strongHost || strongRoute ? 'danger' : 'warning', 'Domínio aparente dentro de outro',
+      hits.push(...finding(strongHost || strongRoute ? 'danger' : 'warning', 'br.nested', 'Domínio aparente dentro de outro',
         'Um endereço que lembra ' + service.kind + ' aparece antes do fim do nome do servidor. O trecho seguinte muda o destino.' + context))
       continue
     }
@@ -254,13 +254,13 @@ function detect(host, path) {
       if (changed) {
         const clue = /[^\x00-\x7f]/.test(changed) ? 'Letras de outro alfabeto' :
           /\d/.test(changed) ? 'Números parecidos com letras' : 'Letras repetidas ou fora de ordem'
-        hits.push(...finding(strongHost || strongRoute ? 'danger' : 'warning', 'Grafia parecida com a de um serviço',
+        hits.push(...finding(strongHost || strongRoute ? 'danger' : 'warning', 'br.spelling', 'Grafia parecida com a de um serviço',
           clue + ' no servidor formam um nome que lembra ' + service.kind + '.' + context))
       } else if (action >= 0) {
         const strong = !ambiguous.has(name) && (strongHost || strongRoute && (subdomain || hostAction >= 0))
         const where = subdomain ? ' aparece em um subdomínio. O domínio principal é outro.' :
           ' aparece no servidor com um final diferente do esperado.'
-        hits.push(...finding(strong ? 'danger' : 'warning', 'Possível imitação de serviço',
+        hits.push(...finding(strong ? 'danger' : 'warning', 'br.service', 'Possível imitação de serviço',
           'Um nome que lembra ' + service.kind + where + context))
       }
     }
@@ -271,7 +271,7 @@ function detect(host, path) {
     all.includes('pix') && all.some(word => /^(?:gratis|ganhe|dobro|dobrado|premiado|multiplique|multiplicador)$/.test(word))
   if (promise) {
     return finding(strongRoute || all.some(word => word !== 'pix' && operation(word) >= 0 && operation(word) < 3) ? 'danger' : 'warning',
-      'Promessa suspeita de Pix', 'O nome do servidor associa Pix a um prêmio, ganho ou resgate. Não pague taxas nem forneça dados para receber um valor prometido.')
+      'br.pix', 'Promessa suspeita de Pix', 'O nome do servidor associa Pix a um prêmio, ganho ou resgate. Não pague taxas nem forneça dados para receber um valor prometido.')
   }
   const scenario = brazilianScenarios(host, all, routeTerms)
   return scenario.length ? scenario : hits.slice(0,1)

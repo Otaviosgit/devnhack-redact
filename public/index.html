@@ -22,10 +22,12 @@
   <header>
     <div class="brand"><img src="marca.svg" alt="" width="38" height="26"><div>Redact <span>&amp; Check</span><small>DevnHack</small></div></div>
     <nav aria-label="Área de trabalho">
-      <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Imagem</button>
-      <button data-mode="text"><i data-icon="code-xml"></i>Texto e código</button>
+      <button data-mode="image" aria-pressed="true"><i data-icon="image"></i>Proteger<span class="nav-extra"> imagem</span></button>
+      <button data-mode="text"><i data-icon="code-xml"></i>Texto<span class="nav-extra"> e código</span></button>
       <button data-mode="batch"><i data-icon="layers"></i>Lote</button>
-      <button data-mode="downloads"><i data-icon="file-search"></i>Downloads</button>
+      <button data-mode="downloads"><i data-icon="file-search"></i>Verificar arquivo</button>
+      <button id="navLink" aria-pressed="false"><i data-icon="globe"></i>Verificar link</button>
+      <button id="compareCopies" aria-haspopup="dialog"><i data-icon="scan-eye"></i>Conferir a cópia</button>
     </nav>
     <div class="utilities">
       <button id="privacy" aria-label="Privacidade e uso offline"><i data-icon="shield-check"></i>Análise local</button>
@@ -135,10 +137,10 @@
                 <div><strong id="scopeLabel"></strong><p id="scopeLimit"></p></div>
               </div>
               <section id="shareReview" aria-labelledby="shareTitle">
-                <h3 id="shareTitle"><i data-icon="eye-off"></i>Antes de compartilhar</h3>
+                <h3 id="shareTitle" tabindex="-1"><i data-icon="eye-off"></i>Antes de compartilhar</h3>
                 <p id="shareAdvice"></p>
-                <div id="photoCard"></div>
                 <button class="btn" id="editPhoto" hidden><i data-icon="image"></i>Proteger uma cópia</button>
+                <div id="photoCard"></div>
               </section>
               <section id="yaraResult" aria-labelledby="yaraTitle" hidden>
                 <div class="yara-line">
@@ -160,6 +162,7 @@
                 <button id="clamFix" class="link" hidden>Configurar ClamAV <i data-icon="arrow-right"></i></button>
               </section>
 
+              <div id="caseSheet"></div>
               <details id="technical">
                 <summary>Detalhes técnicos</summary>
                 <div id="checked"></div>
@@ -185,7 +188,7 @@
             <section class="inspect-box" id="protection" aria-labelledby="protectionTitle">
               <div class="rail-title">
                 <h2 id="protectionTitle"><i data-icon="shield-check"></i>Central de proteção</h2>
-                <span class="mono protection-version">0.9.0 · edição local</span>
+                <span class="mono protection-version">0.10.0 · edição local</span>
               </div>
               <div class="mode-heading">
                 <span id="modeLabel">Próxima análise</span>

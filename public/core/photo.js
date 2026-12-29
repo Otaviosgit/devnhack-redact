@@ -1,7 +1,7 @@
 import { imageByteLimit, readImageStructure } from './image-input.js'
 
-// A ficha conserva categorias, dimensões e orientação. Valores pessoais,
-// nomes, texto livre e os próprios bytes não saem desta leitura.
+// A ficha conserva categorias, dimensões e orientação. Somente o painel
+// local pode solicitar datas válidas à parte. Nomes e coordenadas não saem.
 const extensions = { PNG: ['png'], JPEG: ['jpg', 'jpeg', 'jfif', 'jpe', 'jif', 'jfi'], WebP: ['webp'] }
 const keys = ['orientation', 'capture', 'offset', 'modified', 'gps', 'device', 'author', 'software', 'thumbnail']
 const opaque = new Set(['XMP', 'IPTC / APP13', 'APP0', 'APP1', 'Outros blocos', 'Comentário', 'ICC', 'Notas do fabricante'])
@@ -117,12 +117,20 @@ function readExif(data, report) {
   privateText(tags.get(0x0131), 'software')
   privateText(tags.get(0x013b), 'author')
   privateText(tags.get(0x8298), 'author')
-  if (tags.has(0x0132)) record('modified', dateValid(text(tags.get(0x0132), 20)))
+  function timestamp(key, tag) {
+    if (!tag) return
+    const offset = key === 'offset'
+    const raw = text(tag, offset ? 7 : 20)
+    const valid = offset ? /^[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00)$/.test(raw) : dateValid(raw)
+    record(key, valid)
+    if (valid) report.timestamp?.(key, raw)
+  }
+  timestamp('modified', tags.get(0x0132))
   if (tags.has(0x02bc)) add('XMP')
   if (tags.has(0x8769)) {
     const exif = directory(integer(tags.get(0x8769))).tags
-    if (exif.has(0x9003)) record('capture', dateValid(text(exif.get(0x9003), 20)))
-    if (exif.has(0x9011)) record('offset', /^[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00)$/.test(text(exif.get(0x9011), 7)))
+    timestamp('capture', exif.get(0x9003))
+    timestamp('offset', exif.get(0x9011))
     privateText(exif.get(0xa430), 'author')
     privateText(exif.get(0xa431), 'device')
     if (exif.has(0x927c)) add('Notas do fabricante')
@@ -147,7 +155,7 @@ function readExif(data, report) {
   if (preview.next) gap('Há mais diretórios EXIF que não foram lidos.')
 }
 
-export async function inspectPhoto(file, { signal } = {}) {
+export async function inspectPhoto(file, { signal, timestamp } = {}) {
   signal?.throwIfAborted()
   if (!(file instanceof Blob) || !file.size) return null
   const first = new Uint8Array(await file.slice(0, 12).arrayBuffer())
@@ -170,7 +178,7 @@ export async function inspectPhoto(file, { signal } = {}) {
     if (result.fields[key] !== 'read') result.fields[key] = state
   }
   const info = {
-    inspectOnly: true, add, mark, gap, remaining: 4096,
+    inspectOnly: true, add, mark, gap, timestamp, remaining: 4096,
     orientation(n) {
       result.orientation = n
       mark('orientation', 'read')

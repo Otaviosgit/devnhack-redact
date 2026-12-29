@@ -4,7 +4,7 @@ O Redact 0.7.0 inclui o [YARA-X para WebAssembly](https://github.com/VirusTotal/
 
 ## Experimente com um arquivo fictício
 
-1. Em **Downloads → Arquivo**, toque em **Testar YARA-X**. O texto da demonstração contém marcadores de um perfil de gerenciamento de celular. Não é necessário baixar ou instalar um perfil.
+1. Em **Verificar arquivo**, toque em **Testar YARA-X**. O texto da demonstração contém marcadores de um perfil de gerenciamento de celular. Não é necessário baixar ou instalar um perfil.
 2. Confira **Não abra agora** e o aviso sobre gerenciamento ou certificado raiz. A regra reconhece sinais que também podem aparecer em perfis legítimos. Antes de aceitar um perfil, confirme a procedência com a organização por um canal conhecido.
 3. Toque em **Limpar análise** e depois em **Escolher arquivo** para selecionar um download dentro do limite exibido. O Redact lê um arquivo por vez e nunca inicia o programa associado.
 4. Confira o formato provável, os avisos, o estado do YARA-X e os limites. Compare o SHA-256 com uma referência oficial para a mesma versão. **Nenhuma regra coincidiu** significa que os padrões avaliados não apareceram. **Análise incompleta** indica que o motor não pôde concluir. Nenhuma dessas respostas comprova que o arquivo é seguro.
@@ -74,7 +74,7 @@ O indicador mostra a etapa, o tempo e o volume lido. O custo real varia conforme
 
 ### Arquivo portátil no navegador
 
-O **Redact.html** aberto por `file:` inicia em **Offline estrito**. Em **Downloads → Central de proteção → Atualizações**, o usuário pode autorizar **Automáticas** e desativar a consulta depois. A primeira consulta é imediata se houver conexão, a página estiver visível e o motor estiver livre. O Redact verifica a elegibilidade ao reabrir, retomar a aba, recuperar a rede e a cada 15 minutos. O intervalo de 24 h conta desde a tentativa anterior, mesmo em caso de falha. **Atualizar agora** antecipa essa tentativa. A aba fechada não executa tarefas. O histórico registra a base inicial e eventos recentes, sem resultados de análises.
+O **Redact.html** aberto por `file:` inicia em **Offline estrito**. Em **Verificar arquivo → Central de proteção → Atualizações**, o usuário pode autorizar **Automáticas** e desativar a consulta depois. A primeira consulta é imediata se houver conexão, a página estiver visível e o motor estiver livre. O Redact verifica a elegibilidade ao reabrir, retomar a aba, recuperar a rede e a cada 15 minutos. O intervalo de 24 h conta desde a tentativa anterior, mesmo em caso de falha. **Atualizar agora** antecipa essa tentativa. A aba fechada não executa tarefas. O histórico registra a base inicial e eventos recentes, sem resultados de análises.
 
 Os únicos destinos de consulta pelo HTML são os caminhos `canal/manifest.json` e `canal/regras.json` em `https://api.github.com/repos/Otaviosgit/devnhack-redact/contents/`. Usamos a [API de conteúdo do GitHub](https://docs.github.com/en/rest/repos/contents) via GET com CORS e o formato bruto, sem parâmetro, corpo, credencial ou referência. Redirecionamentos são recusados. O GitHub pode receber [IP e dados técnicos](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) e [limitar consultas por IP](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). O manifesto assinado tem limite de 4 KiB e só uma edição posterior requer a segunda consulta, de até 7 MiB. O aplicativo nunca segue um endereço fornecido pelo pacote.
 

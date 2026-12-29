@@ -56,7 +56,8 @@ function feedRow(item,safety,container){
       'Intervalo previsto de '+s.hours+' h. Após '+(s.hours*2)+' h a base fica fora da análise. Licença '+s.license+'.'
     origin.textContent=s.serial?'Assinatura verificada · edição '+s.serial+
       (s.previous?' · reserva '+s.previous.serial+' de '+new Date(s.previous.at).toLocaleDateString('pt-BR'):''):'Base incluída com o aplicativo'
-    hint.textContent=s.failed?'Não foi possível validar a atualização. Confira a coleta anterior.':
+    hint.textContent=s.expired?'A edição oferecida tem coleta de '+new Date(s.expired).toLocaleString('pt-BR')+' e já venceu. A data local não foi renovada.':
+      s.selected&&s.state==='stale'?'Fora da análise. Confira o relógio e obtenha uma edição recente.':s.failed?'Não foi possível validar a atualização. Confira a coleta anterior.':
       s.selected?'Desativar exclui esta base da análise e dos downloads.':'Reativar inclui a cópia local. Para novos downloads, autorize a atualização.'
     use.setAttribute('aria-pressed',String(s.selected))
     use.disabled=!ready

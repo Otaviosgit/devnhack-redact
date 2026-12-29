@@ -21,6 +21,10 @@ const name='arquivo-pessoal-ficticio-932.txt'
 const content='Exemplo privado 451. '+marker
 const digest=createHash('sha256').update(content).digest('hex')
 const hour=3600000
+// As duas edições simuladas ficam à frente do aplicativo mesmo quando muda o número menor.
+const [major,minor,patch]=appVersion.split('.').map(Number)
+const candidate=[major,minor,patch+1].join('.')
+const subsequent=[major,minor,patch+2].join('.')
 
 test('Edição local e canal de regras mantêm versões independentes',()=>{
   const local=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version
@@ -30,7 +34,9 @@ test('Edição local e canal de regras mantêm versões independentes',()=>{
   assert.equal(newerVersion('0.7.0'),'')
   assert.equal(newerVersion('0.8.0'),'')
   assert.equal(newerVersion(appVersion),'')
-  assert.equal(newerVersion('0.9.1'),'0.9.1')
+  assert.equal(newerVersion('0.9.1'),'')
+  assert.equal(newerVersion(candidate),candidate)
+  assert.equal(newerVersion(subsequent),subsequent)
   // Uma edição de regras posterior continua válida para a distribuição 0.7.0.
   const prior={serial:5,issued:'2026-12-28T00:00:00Z'}
   const next={serial:6,issued:'2026-12-29T00:00:00Z'}
@@ -53,8 +59,8 @@ function temporaryChannel(t){
   catalog.rules.push({id,title:'Regra sintética de ensaio',category:'pua',origin:'ReversingLabs',
     path:'ensaio-portatil.yar',author:'Teste local',modified:'',mode:'essential',imports:[],
     source:'rule '+id+' {\n strings:\n  $s = "'+marker+'"\n condition:\n  $s\n}'})
-  const second=signed(makePack(catalog,privateKey,2),'0.9.1')
-  const third=signed({...second,serial:3},'0.9.2')
+  const second=signed(makePack(catalog,privateKey,2),candidate)
+  const third=signed({...second,serial:3},subsequent)
   const original=readFileSync(new URL('../Redact.html',import.meta.url),'utf8').replaceAll('\r\n','\n')
   const html=original.replace(JSON.stringify(pinnedKey),()=>JSON.stringify(publicText(privateKey)))
     .replace(JSON.stringify(initialPack),()=>JSON.stringify(first))
@@ -156,7 +162,7 @@ test('Portátil · consentimento, canal assinado, 24 h, adulteração e volta ao
   await page.click('#refreshRules')
   await active(2)
   await check('manifesto','regras')
-  assert.match(await page.innerText('#appUpdate'),/0\.9\.1/)
+  assert.ok((await page.innerText('#appUpdate')).includes(candidate))
   assert.equal(await page.getAttribute('#appUpdate','href'),'https://github.com/Otaviosgit/devnhack-redact')
   const checked=await page.innerText('#lastCheck')
   assert.notEqual(checked,'—')
@@ -191,14 +197,14 @@ test('Portátil · consentimento, canal assinado, 24 h, adulteração e volta ao
   await active(2)
   await check('manifesto','regras')
   assert.equal(await page.innerText('#lastCheck'),checked)
-  assert.ok(!(await page.innerText('#appUpdate')).includes('0.9.2'))
+  assert.ok(!(await page.innerText('#appUpdate')).includes(subsequent))
 
   serve(third)
   await advance(73)
   await page.reload()
   await active(3)
   await check('manifesto','regras')
-  assert.match(await page.innerText('#appUpdate'),/0\.9\.2/)
+  assert.ok((await page.innerText('#appUpdate')).includes(subsequent))
   await expand('#transferRules')
   assert.match(await page.innerText('#ruleHistory'),/nº 3/)
   assert.match(await page.innerText('#ruleHistory'),/nº 2/)

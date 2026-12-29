@@ -1,6 +1,6 @@
 # Manutenção das regras YARA-X no GitHub
 
-Para as bases de phishing e a referência bancária, veja o [canal de links da versão 0.9.0](CANAL-LINKS.md). Cada canal tem chave, calendário, arquivos, condições de publicação e preferências de download próprios. A documentação abaixo trata do catálogo de arquivos.
+Para as bases de phishing e a referência bancária, veja o [canal de links do Redact & Check](CANAL-LINKS.md). Cada canal tem chave, calendário, arquivos, condições de publicação e preferências de download próprios. A documentação abaixo trata do catálogo de arquivos.
 
 O [fluxo de manutenção](../.github/workflows/regras.yml) consulta as fontes no GitHub Actions. O computador do titular pode ficar desligado. A distribuição continua sendo um arquivo HTML local. O fluxo não cria site, Release, tag ou serviço no dispositivo do usuário.
 

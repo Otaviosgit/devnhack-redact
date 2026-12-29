@@ -55,7 +55,9 @@ export function linkHost(value){
   if(typeof value!=='string'||value.length>254||!/^[a-z0-9.-]+$/i.test(value))return ''
   const name=value.toLowerCase().replace(/\.$/,'')
   const info=domainInfo(name)
-  return info.host===name&&info.domain&&(info.allowed||info.privateSuffix)?name:''
+  // O identificador hexadecimal continua proibido para saída. Para comparação
+  // local é um rótulo DNS válido, sujeito à mesma PSL e às mesmas restrições.
+  return info.host===name&&info.domain&&(info.allowed||info.privateSuffix||info.localOnly)?name:''
 }
 export function listedHost(index,host){
   const target=fingerprint(host)
@@ -111,7 +113,7 @@ export function checkVolume(source,count,previous,now){
   if(count<source.min||count>source.max||
     previous&&(previous.id!==source.id||now<previous.at||
       count*100<previous.count*(rolling?20:55)||count>previous.count*(rolling?5:2)))
-    throw Error('Mudança de volume ou estrutura recusada.')
+    throw Object.assign(Error('Mudança de volume ou estrutura recusada.'),{code:'VOLUME'})
 }
 
 // Entrada não confiável. O índice de alertas contém os primeiros 128 bits de SHA-256
@@ -119,7 +121,7 @@ export function checkVolume(source,count,previous,now){
 export async function compileList(source,text,{signal,previous,now=Date.now()}={}){
   if(typeof text!=='string'||text.length>12*1024*1024||!text.trim()||text.includes('\0'))throw Error('Resposta inválida.')
   signal?.throwIfAborted()
-  if(source.limit&&text.length>source.limit)throw Error('Fonte acima do limite.')
+  if(source.limit&&text.length>source.limit)throw Object.assign(Error('Fonte acima do limite.'),{code:'SIZE'})
   if(source.id==='bcb')return bankData(source,text,previous,now)
   const urls=source.id==='phishunt'
   const names=new Set()
@@ -128,7 +130,7 @@ export async function compileList(source,text,{signal,previous,now=Date.now()}={
     const sep=text.indexOf('\n',start)
     const line=text.slice(start,sep<0?text.length:sep).trim()
     start=sep<0?text.length:sep+1
-    if(++lines>source.max*1.1||line.length>(urls?4096:255))throw Error('Arquivo de alertas fora do limite.')
+    if(++lines>source.max*1.1||line.length>(urls?4096:255))throw Object.assign(Error('Arquivo de alertas fora do limite.'),{code:'SIZE'})
     if(!(lines%3000)){await time();signal?.throwIfAborted()}
     if(!line)continue
     const host=urls?suspectHost(line):linkHost(line)
@@ -137,7 +139,7 @@ export async function compileList(source,text,{signal,previous,now=Date.now()}={
     names.add(host)
     if(host.endsWith('.br'))br++
   }
-  if(bad*1000>(names.size+bad)*15)throw Error('Mudança de estrutura recusada.')
+  if(bad*1000>(names.size+bad)*15)throw Object.assign(Error('Mudança de estrutura recusada.'),{code:'ROWS'})
   const count=names.size
   checkVolume(source,count,previous,now)
   const targets=new Uint8Array(count*stride)

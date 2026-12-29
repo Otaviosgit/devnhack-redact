@@ -1,4 +1,5 @@
 import {domainInfo} from '../core/domains.js'
+import {rdapSimulation,rdapCases} from '../core/rdap.js'
 
 // Endereços constantes. Não construir URLs com dados da análise.
 const portals=[
@@ -54,7 +55,10 @@ export function openDomainReview({host,modal,canLeave=()=>false}){
   body.append(pane)
   actions.append(button('Voltar à análise',()=>dialog.close()))
 
+  let running
   function choose(focusIndex){
+    running?.abort()
+    running=null
     stage.replaceChildren()
     const offline=navigator.onLine===false
     const status=node('strong',offline?'Navegador offline · sem consulta':'Sem consulta externa','domain-state')
@@ -69,9 +73,62 @@ export function openDomainReview({host,modal,canLeave=()=>false}){
         stage.append(option)
       }
     }
+    const demo=button('Simular consulta RDAP',simulate,'btn rdap-simulation')
+    if(info.allowed)stage.append(demo)
     const options=stage.querySelectorAll('.domain-option')
-    const target=options[focusIndex]||heading
+    const target=focusIndex==='demo'&&demo.isConnected?demo:options[focusIndex]||heading
     target.focus()
+  }
+
+  function simulate(){
+    const {preview,confirm}=rdapSimulation(info.host)
+    if(!preview||!dialog.open||!pane.isConnected)return choose()
+    const name=node('strong','Simulação local · '+preview.provider,'domain-state')
+    name.tabIndex=-1
+    const scenario=node('select','','btn')
+    scenario.setAttribute('aria-label','Cenário fictício de registro')
+    for(const [code,text] of Object.entries(rdapCases)){
+      const option=node('option',text)
+      option.value=code
+      scenario.append(option)
+    }
+    const {label,consent}=confirmation('Quero simular uma consulta com o domínio acima, só neste aparelho.')
+    const status=message()
+    const back=button('Cancelar e voltar',()=>choose('demo'))
+    const submit=button('Simular uma vez',async()=>{
+      if(!dialog.open||!submit.isConnected||submit.disabled||!consent.checked)return
+      submit.disabled=consent.disabled=scenario.disabled=true
+      consent.checked=false
+      running=new AbortController()
+      const signal=running.signal
+      const result=await confirm(true,scenario.value,signal)
+      if(signal.aborted||!dialog.open||!submit.isConnected)return
+      const outcomes={
+        registered:'Registro simulado em '+(result.registered!==undefined?new Date(result.registered).toLocaleDateString('pt-BR',{timeZone:'UTC'}):'')+' UTC.',
+        noDate:'Registro sem data pública disponível.',
+        missing:'Sem registro nesta fonte. Isso não confirma que o domínio esteja livre.',
+        quota:'Cota esgotada. Consulta inconclusiva.',
+        offline:'Sem conexão. Consulte apenas os sinais locais.',
+        stale:'Dados desatualizados. A data não foi usada.',
+        failed:'Resposta inválida ou indisponível. Consulta inconclusiva.'
+      }
+      const time=result.at===undefined?'':' Data fictícia da resposta '+new Date(result.at).toLocaleString('pt-BR')+'.'
+      status.textContent='Exemplo fictício · '+(outcomes[result.state]||'Sem consulta.')+time+
+        ' Nenhuma consulta real. A data não comprova segurança ou fraude. O resultado local foi mantido.'
+      back.textContent='Voltar às opções'
+      submit.remove()
+      label.remove()
+      scenario.remove()
+      status.focus()
+    },'btn primary')
+    submit.disabled=true
+    consent.onchange=()=>{submit.disabled=!consent.checked}
+    scenario.onchange=()=>{consent.checked=false;submit.disabled=true}
+    stage.replaceChildren(name,
+      node('p','O registro de um domínio pode informar a data de criação. O exemplo usa somente o domínio registrável acima, sem subdomínio, caminho ou parâmetros.'),
+      node('p','Nenhum envio, custo ou retenção neste ensaio. Em uma consulta real, o operador do registro poderia guardar o domínio e seu IP.'),
+      scenario,label,submit,status,back)
+    name.focus()
   }
 
   function mayOpen(portal){
@@ -149,7 +206,7 @@ export function openDomainReview({host,modal,canLeave=()=>false}){
 
   // Uma mudança de conectividade também descarta qualquer consentimento anterior.
   const events=new AbortController()
-  dialog.addEventListener('close',()=>events.abort(),{once:true})
+  dialog.addEventListener('close',()=>{running?.abort();events.abort()},{once:true})
   for(const event of ['offline','online']){
     window.addEventListener(event,()=>{if(dialog.open&&pane.isConnected)choose()},{signal:events.signal})
   }

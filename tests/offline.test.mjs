@@ -10,6 +10,7 @@ const resources=['/','/app.js','/style.css','/protection.css','/marca.svg','/fon
   '/core/yara.js','/core/yara-rules.js','/assets/yara-x/engine.js','/assets/yara-x/LICENSE.txt',
   '/core/large.js','/assets/sha256/noble.js','/assets/sha256/LICENSE.txt','/core/catalog.js','/core/updates.js','/core/channel.js','/assets/rules/initial.js','/assets/rules/LICENSE.txt','/ui/protection.js',
   '/ui/board.js','/ui/icons.js','/ui/review.js','/ui/sample.js',
+  '/assets/qr/decoder.js','/assets/qr/LICENSE.txt','/core/media-fields.js','/core/document-fields.js','/core/message-fields.js','/core/file-sheet.js','/ui/file-sheet.js','/ui/compare.js','/core/rdap.js','/core/assistant.js',
   '/check.css','/photo.css','/domain.css','/core/assessment.js','/ui/settings.js','/core/photo.js','/ui/photo-review.js',
   '/core/domains.js','/ui/domain-review.js','/assets/psl/list.js','/assets/psl/LICENSE.txt',
   '/core/link-br.js','/core/link-feeds.js','/core/link-transport.js','/core/link-store.js','/core/link-archive.js','/core/link-channel.js','/core/link-trust.js','/core/link-updates.js','/ui/link-safety.js','/assets/links/seed.js','/assets/links/LICENSE.txt','/assets/links/SOURCES.txt','/link-safety.css',

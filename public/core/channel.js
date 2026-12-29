@@ -7,7 +7,7 @@ export const manifestURL=path+'manifest.json'
 export const packageURL=path+'regras.json'
 export const manifestLimit=4096
 export const packageLimit=7*1024*1024
-export const appVersion='0.9.0'
+export const appVersion='0.10.0'
 
 export function newerVersion(version){
   if(!version)return ''

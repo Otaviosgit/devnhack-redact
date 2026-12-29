@@ -1,6 +1,19 @@
 # DevnHack Redact · guia de revisão
 
-## Redact & Check · desenvolvimento local de 28/12/2026
+## Redact & Check · 29/12/2026 · versão 0.10.0
+
+Veja a [lista de entregas, provas, limites e passos de validação](CONCLUSAO.md) e o [perfil de memória e carregamento](PERFIL.md). Esta edição inclui a nova navegação, os leitores estáticos, a comparação de fotos, o relatório seletivo e a recuperação do canal de links. O perfil de memória corresponde à montagem de desenvolvimento anterior à renovação das quatro bases.
+
+| Arquivo | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [Redact.html](../Redact.html) | 9.797.902 | `A94BB445C422BFCB33C2522B3E6AFC1D4463AFFF9D7DD5A360CF24EBE02B00E2` |
+| [Redact-Atualizavel.html](../Redact-Atualizavel.html) | 9.798.381 | `E39E855E6B14414E20D9183C8484460B84D0AF1857D66DF93B99B300A24A8752` |
+
+**Validação da 0.10.0.** Os 320 testes da suíte integrada passaram, incluindo a reconciliação das datas entre o índice incorporado e o canal de links. Os testes do OCR e os quatro cenários do WebKit 26.5 passaram em separado. Conferimos as duas montagens com `--check`. Os [quatro índices incorporados](LINKS.md) foram coletados em 29/12/2026 às 13h23 UTC. A validação local não comprova que o GitHub disparou uma renovação. Para confirmar o agendamento, filtre [as execuções de links](https://github.com/Otaviosgit/devnhack-redact/actions/workflows/links.yml?query=event%3Aschedule), confira o job de renovação e compare os seriais e as datas no [canal assinado](https://github.com/Otaviosgit/devnhack-redact/tree/redact-links).
+
+Na [prévia em subpasta](http://127.0.0.1:4196/devnhack-redact/#downloads), use **Verificar arquivo → Foto com GPS → Proteger uma cópia**. Após salvar o PNG, abra **Conferir a cópia** para comparar dois arquivos do dispositivo. **Verificar link → Pix em dobro** ilustra o aviso para um domínio de exemplo. A explicação funciona sem IA e sem rede.
+
+## Histórico · desenvolvimento local de 28/12/2026
 
 **Redact 0.9.0.** Veja [as edições disponíveis](../README.md#primeira-copia) e o [guia de atualização das bases](CANAL-LINKS.md). Abaixo ficam registros de desenvolvimento local, com referências históricas de cada teste. O código para ensaio usa uma chave diferente da distribuição.
 

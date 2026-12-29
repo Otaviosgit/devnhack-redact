@@ -1,6 +1,6 @@
 {
   "name": "devnhack-redact",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Editor local para proteger imagens, textos e logs e verificar sinais de risco em downloads e links.",
   "license": "MIT",
   "private": true,

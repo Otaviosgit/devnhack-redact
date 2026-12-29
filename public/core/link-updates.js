@@ -38,7 +38,7 @@ export function linkUpdates(control){
     const target=web&&navigator.serviceWorker.controller
     return target?.scriptURL===new URL('sw.js',document.baseURI).href?target:null
   }
-  const indexes=new Map(),packets=new Map(),history=new Map(),listeners=new Set(),failed=new Set()
+  const indexes=new Map(),packets=new Map(),history=new Map(),listeners=new Set(),failed=new Set(),expired=new Map()
   const ids=linkFeeds.map(s=>s.id)
   let selected=new Set(ids)
   let key,scope,settings={},enabled=false,ready=false,persistent=true,task,transferring=false,notice='',last=0
@@ -65,7 +65,7 @@ export function linkUpdates(control){
       strict:!settings.automatic,busy:!idle(),connected:connected(),
       lists:checkLocalHost('',indexes).sources.map((s,i)=>({...s,br:indexes.get(s.id)?.br,
         serial:packets.get(s.id)?.serial,previous:history.get(s.id),
-        selected:selected.has(s.id),failed:failed.has(s.id),license:linkFeeds[i].license,hours:linkFeeds[i].interval/3600000}))}
+        selected:selected.has(s.id),failed:failed.has(s.id),expired:expired.get(s.id),license:linkFeeds[i].license,hours:linkFeeds[i].interval/3600000}))}
     for(const notify of listeners)notify(state)
   }
   function observe(notify){
@@ -160,6 +160,8 @@ export function linkUpdates(control){
         if(!selected.has(id))continue
         const header=headers.find(h=>h.id===id)
         if(!header&&local)continue
+        expired.delete(id)
+        if(header&&Date.now()-header.at>linkFeeds.find(f=>f.id===id).interval*2)expired.set(id,header.at)
         try{
           if(!header)throw Error()
           if(await apply(header,local,store,signal))changed++
@@ -167,7 +169,7 @@ export function linkUpdates(control){
           done++
         }catch{signal.throwIfAborted();failed.add(id);errors++}
       }
-      notice=errors?(done?'Atualização parcial. ':'')+'Atualização recusada em '+errors+(errors===1?' fonte.':' fontes.')+' Mantivemos a última cópia válida.':
+      notice=errors?(done?'Atualização parcial. ':'')+'Atualização recusada em '+errors+(errors===1?' fonte.':' fontes.')+' Apenas cópias dentro do prazo participam da análise.':
         !done?'O pacote não inclui as fontes selecionadas.':
         (local?'Pacote verificado':'Catálogo verificado')+' com sucesso. '+(changed?changed+(changed===1?' base verificada.':' bases verificadas.'):'Nenhuma edição nova.')
       if(local&&done)remember()

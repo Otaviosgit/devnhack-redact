@@ -24,7 +24,8 @@ test('Relatório não inclui credenciais, caminho, dados de consulta ou de fragm
   assert.match(JSON.stringify(report), /token de acesso/)
   assert.doesNotMatch(JSON.stringify(report), /disfarce|segredo|pasta-ficticia|img|amostra|senha|ficticia|[<>]/)
   for (const finding of report.findings) {
-    assert.deepEqual(Object.keys(finding).sort(), ['detail','level','scope','title'])
+    assert.match(finding.code,/^[a-z]+\.[a-z.]+$/i)
+    assert.deepEqual(Object.keys(finding).sort(), ['code','detail','level','scope','title'])
     assert.ok(['open','both','share'].includes(finding.scope))
     assert.doesNotMatch(JSON.stringify(finding), /real\.example\.test/)
   }

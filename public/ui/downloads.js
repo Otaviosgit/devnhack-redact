@@ -1,3 +1,5 @@
+import {inspectSheet,attachSheet,checkEmbedded} from '../core/file-sheet.js'
+import {renderSheet} from './file-sheet.js'
 import {inspectDownload,readBlocklist,compareDigest} from '../core/download.js'
 import {inspectLink} from '../core/link-review.js'
 import {linkUpdates} from '../core/link-updates.js'
@@ -47,14 +49,22 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   const write=(id,value)=>{get(id).textContent=value}
   const show=(id,visible)=>get(id).toggleAttribute('hidden',!visible)
   const startId=()=>link?'candidateLink':'pickDownload'
-  let link=false, report=null, scan=null, match=null, example=false
+  let link=false, report=null, lastDecision=null, scan=null, match=null, example=false
   let list=null, listVersion=0, photoFile=null
   const clam=antivirusPanel(()=>{updateRisk();guide()})
   const control=protection({modal,busy:()=>!!scan})
   const safety=linkUpdates(control)
   renderLinkSafety(get('linkLists'),safety)
   safety.observe(()=>{
-    if(!link||!report)return
+    if(!report)return
+    if(!link){
+      if(report.sheet?.fields.some(f=>f.code.endsWith('.host'))){
+        const before=JSON.stringify(report.sheet.fields)
+        checkEmbedded(report.sheet,safety.check)
+        if(before!==JSON.stringify(report.sheet.fields))updateRisk()
+      }
+      return
+    }
     const result=safety.check(report.host)
     if(JSON.stringify(result)===JSON.stringify(report.reputation))return
     report.reputation=result
@@ -129,6 +139,8 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
       match,listed:list?.has(report.hash),antivirus:clam.state()
     })
     const {risk,verdict,reason,advice,issues,checks,limits}=decision
+    lastDecision={...decision,issues:report.photo?.fields.gps==='read'?[...issues,{code:'photo.gps'}]:issues}
+    get('caseSheet').replaceChildren(renderSheet(report,decision))
     bankNote(report.reputation?.sources.find(s=>s.id==='bcb'))
     write('linkRating',decision.rating||'')
     show('linkRating',link)
@@ -141,6 +153,12 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     }
     get('scopeLabel').classList.toggle('warning',!!decision.partial)
     get('shareReview').classList.toggle('sensitive',decision.sensitive)
+    const share=get('shareReview')
+    const priority=!link&&decision.sensitive&&risk==='limit'
+    const target=priority?get('bankReference'):get('downloadReport').querySelector('.coverage-note')
+    if(target.nextElementSibling!==share)target.after(share)
+    get('downloadReport').classList.toggle('privacy-first',priority)
+    get('shareTitle').lastChild.textContent=priority&&report.photo?.fields.gps==='read'?'Localização gravada na foto':'Antes de compartilhar'
     show('editPhoto',!!decision.canEdit&&!!photoFile)
     get('alerts').replaceChildren(...issues.map(f=>row(f.level==='danger'?'circle-x':'circle-alert',f.title,reason.includes(f.detail)?null:f.detail,f.level)))
     get('checked').replaceChildren(node('h3','O que foi verificado'),...checks.map(s=>row('check',s)))
@@ -179,8 +197,9 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     updateRisk()
     guide()
     if(!get('modal').open){
-      get('verdict').focus({preventScroll:true})
-      top.scrollIntoView({block:'nearest'})
+      const priority=get('downloadReport').classList.contains('privacy-first')
+      get(priority?'shareTitle':'verdict').focus({preventScroll:true})
+      top.scrollIntoView({block:'start'})
     }
   }
   function discard(){
@@ -196,7 +215,8 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     bankNote()
     write('linkRating','')
     show('linkRating',false)
-    photoFile=match=report=null
+    photoFile=match=report=lastDecision=null
+    get('caseSheet').replaceChildren()
     get('technical').open=get('easyExplanation').open=false
     write('easyText','')
     show('readingGap',false)
@@ -218,6 +238,9 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   }
   function switchEntry(useLink){
     link=useLink
+    get('downloadTitle').firstChild.nodeValue=link?'Antes de clicar':'Antes de abrir'
+    get('verdictBox').querySelector('.case-label').textContent=link?'Antes de clicar':'Antes de abrir'
+    syncTabs()
     discard()
     for(const [id,showFile] of [['byFile',true],['byLink',false]])get(id).setAttribute('aria-pressed',link!==showFile)
     show('fileEntry',!link)
@@ -228,6 +251,16 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     show('linkEntry',link)
     show('pixDemo',link)
     show('transitDemo',link)
+  }
+  function syncTabs(){
+    const active=!get('downloads').hidden
+    get('navLink').setAttribute('aria-pressed',active&&link)
+    document.querySelector('[data-mode="downloads"]').setAttribute('aria-pressed',active&&!link)
+  }
+  function activate(useLink){
+    if(link!==useLink)switchEntry(useLink)
+    else syncTabs()
+    if(useLink&&!report)get('candidateLink').focus({preventScroll:true})
   }
   function forget(){
     discard()
@@ -263,10 +296,19 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
       result.issued=catalog?.pack.issued
       result.scannedAt=Date.now()
       if(['Imagem PNG','Imagem JPEG','Imagem WebP'].includes(result.type)){
-        try{result.photo=await inspectPhoto(files[0],{signal:controller.signal})}catch{}
+        const dates={}
+        try{
+          result.photo=await inspectPhoto(files[0],{signal:controller.signal,timestamp:(key,value)=>{dates[key]=value}})
+          if(!result.photo?.partial)result.dates=dates
+        }catch{}
         result.photoFailed=!result.photo
       }
+      if(scan!==controller)return
+      result.modified=files[0].lastModified
+      const sheet=await inspectSheet(files[0],result,{signal:controller.signal})
       if(scan===controller){
+        checkEmbedded(sheet,safety.check)
+        attachSheet(result,sheet,files[0])
         if(result.photo&&files[0].size<=imageByteLimit)photoFile=files[0]
         display(result)
         clam.attach(files[0],result.hash)
@@ -299,6 +341,7 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
     catch(e){write('inspectStatus',e.message);input.focus();return}
     discard()
     example=demo
+    result.scannedAt=Date.now()
     display(result)
   }
   function compare(){
@@ -355,7 +398,7 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   }
   get('settings').onclick=()=>{
     get('settings').focus({preventScroll:true})
-    openSettings({modal,control,safety})
+    openSettings({modal,control,safety,decision:lastDecision})
   }
   get('editPhoto').onclick=()=>{
     const original=photoFile
@@ -396,5 +439,5 @@ export function downloadDesk({notify,clearSession,modal,editPhoto}){
   get('indicators').onchange=e=>{if(e.target.files.length)loadList(e.target.files[0])}
   get('clearList').onclick=clearList
   reset()
-  return {choose,receive,reset,leave:()=>{if(scan||report||!get('readingGap').hidden||get('candidateLink').value)discard()}}
+  return {activate,choose,receive,reset,leave:()=>{syncTabs();if(scan||report||!get('readingGap').hidden||get('candidateLink').value)discard()}}
 }

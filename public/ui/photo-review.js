@@ -33,7 +33,7 @@ function suffix(photo) {
 function field(photo, key, original) {
   const state = photo.fields[key]
   if (key === 'orientation' && state === 'read') return cell(directions[photo.orientation], state)
-  if (state === 'absent' && !photo.partial && original?.fields[key] === 'read') return cell(status.removed, 'removed')
+  if (state === 'absent' && !photo.partial && !original?.partial && original?.fields[key] === 'read') return cell(status.removed, 'removed')
   return cell(status[state], state)
 }
 
@@ -53,7 +53,7 @@ function overview(photo, copy) {
   return 'Comparar os bytes relidos'
 }
 
-export function renderPhoto(facts, copy = null, batch = false) {
+export function renderPhoto(facts, copy = null, batch = false, selected = false) {
   const details = node('details')
   details.className = 'photo-review'
   const summary = node('summary', copy ? 'Conferir a cópia' : 'Ficha da foto')
@@ -62,7 +62,8 @@ export function renderPhoto(facts, copy = null, batch = false) {
   if (facts.matchesExtension === false) details.append(node('p',
     'A extensão original não combina com a assinatura ' + facts.format + '. Confirme a origem antes de abrir.'))
   details.append(node('p', copy
-    ? (batch ? 'A coluna da cópia vem dos bytes do PNG que será numerado no lote.' : 'A coluna da cópia vem dos bytes de protegida.png.') + ' O original permanece intacto.'
+    ? (selected ? 'A coluna da cópia vem dos bytes da cópia selecionada.' :
+        batch ? 'A coluna da cópia vem dos bytes do PNG que será numerado no lote.' : 'A coluna da cópia vem dos bytes de protegida.png.') + ' O original permanece intacto.'
     : 'Antes de compartilhar, revise os campos abaixo. Os valores pessoais ficam ocultos.'))
   if (facts.fields.gps === 'read' && !copy) {
     details.append(node('p', 'Encontramos coordenadas GPS. Crie uma cópia no editor e revise placas, fachadas e reflexos.'))
@@ -94,8 +95,8 @@ export function renderPhoto(facts, copy = null, batch = false) {
   details.append(table)
   details.append(node('p', 'As dimensões são as gravadas antes de aplicar a orientação. A ficha lê a estrutura, sem exibir os pixels ou as miniaturas.'))
   if (facts.groups.includes('ICC')) details.append(node('p', 'Um perfil de cor ICC, por si só, não indica risco.'))
-  if (copy?.partial) {
-    details.append(node('p', 'Não foi possível conferir toda a cópia. Nenhuma remoção foi confirmada pela ficha.'))
+  if (copy && (copy.partial || facts.partial)) {
+    details.append(node('p', 'A leitura ficou parcial. Nenhuma remoção foi confirmada pela ficha.'))
   } else if (copy) {
     details.append(node('p', '“Retirado” indica um campo lido na origem e ausente na cópia. Verifique nomes, rostos e lugares visíveis. A imagem ainda pode identificar alguém.'))
   }

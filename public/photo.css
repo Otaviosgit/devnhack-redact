@@ -14,3 +14,14 @@
 .photo-review td[data-state=read]{color:var(--fg)}
 .photo-review td[data-state=removed]{color:var(--lime)}
 .photo-review td:is([data-state=declared],[data-state=inferred],[data-state=unavailable]){color:var(--warn)}
+
+#comparePanel{min-width:0;overflow-wrap:anywhere}
+#comparePanel>p,#compareReport>p{margin:0 0 15px;color:var(--muted);font-size:14px;line-height:1.48}
+#comparePicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:20px 0 12px}
+#comparePicks>div{display:grid;gap:7px;text-align:center;font-size:13px;color:var(--muted);min-width:0}
+#comparePicks button,#compareRun,#compareCancel{min-height:44px;white-space:normal;line-height:1.3;padding:9px 12px}
+#comparePanel #compareStatus:not(:empty){margin-top:18px;border-left:3px solid currentColor;padding:9px 12px;background:var(--soft);color:var(--fg);font-weight:520;scroll-margin:18px}
+#comparePanel #compareStatus[data-kind=warning]{color:var(--warn)}
+#comparePanel #compareStatus[data-kind=checked]{color:var(--lime)}
+#compareStatus:empty{display:none}
+#compareReport .photo-review{margin-bottom:0;border-bottom:0}

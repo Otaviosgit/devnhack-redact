@@ -285,7 +285,8 @@ test('Relatório e erros ficam restritos a campos previstos, sem valor bruto ou 
   assert.deepEqual(Object.keys(report).sort(),['checks','ext','findings','hash','partial','size','type'])
   assert.equal(report.partial,true)
   for(const f of report.findings){
-    assert.deepEqual(Object.keys(f).sort(),f.level==='limit'?['detail','level','partial','title']:['detail','level','title'])
+    assert.match(f.code,/^[a-z]+\.[a-z.]+$/i)
+    assert.deepEqual(Object.keys(f).sort(),f.level==='limit'?['code','detail','level','partial','title']:['code','detail','level','title'])
     assert.ok(['limit','info','warning','danger'].includes(f.level))
   }
   assert.equal(report.ext,'Outra')

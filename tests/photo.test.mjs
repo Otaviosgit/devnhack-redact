@@ -207,7 +207,12 @@ test('JPEG, WebP e PNG reais do navegador, exportação, releitura e comparaçã
       if (renderPhoto(facts, facts).textContent.includes('campos retirados')) throw new Error('Remoção indevida')
       const partial = await inspectPhoto(blob.slice(0, -1))
       if (renderPhoto(facts, partial).querySelector('[data-state=removed]')) throw new Error('Cópia truncada relatou remoção')
-      document.body.replaceChildren(renderPhoto(facts, clean))
+      const review = renderPhoto(facts, clean)
+      // O navegador pode incluir ICC no WebP. Uma leitura parcial não confirma retirada.
+      const gps = [...review.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === 'Localização GPS')
+      if (gps.cells[2].dataset.state !== (facts.partial ? 'absent' : 'removed')) throw new Error('GPS e cobertura incompatíveis')
+      if (facts.partial && review.querySelector('[data-state=removed]')) throw new Error('Original parcial relatou remoção')
+      document.body.replaceChildren(review)
       out.push([facts.format, facts.fields.gps, facts.matchesExtension,
         clean.format, clean.width, clean.height, clean.fields.gps, clean.groups.length])
     }
@@ -218,7 +223,10 @@ test('JPEG, WebP e PNG reais do navegador, exportação, releitura e comparaçã
   await page.keyboard.press('Enter')
   assert.equal(await page.getByRole('table').isVisible(), true)
   const text = await page.locator('.photo-review').innerText()
-  assert.match(text, /Localização GPS\s+Lido\s+Retirado/)
+  if (text.includes('Leitura parcial')) {
+    assert.match(text, /Localização GPS\s+Lido\s+Ausente/)
+    assert.match(text, /Nenhuma remoção foi confirmada/)
+  } else assert.match(text, /Localização GPS\s+Lido\s+Retirado/)
   assert.doesNotMatch(text, /Fictici|2024|13:14|-03:00/)
   assert.equal(await page.locator('a, img, iframe').count(), 0)
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))

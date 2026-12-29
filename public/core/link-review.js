@@ -39,32 +39,32 @@ function analyze(raw) {
   }
   const protocol = url.protocol.slice(0, -1)
   const findings = []
-  const add = (level, title, detail, scope = 'open') => findings.push({level, title, detail, scope})
+  const add = (level, code, title, detail, scope = 'open') => findings.push({level, code, title, detail, scope})
 
   if (authority.includes('@')) {
-    add('danger', 'Texto antes de @', 'O servidor vem depois do último @. O texto anterior pode imitar outro site ou conter credenciais.', 'both')
+    add('danger', 'link.userinfo', 'Texto antes de @', 'O servidor vem depois do último @. O texto anterior pode imitar outro site ou conter credenciais.', 'both')
   }
   if (hiddenChars.test(decoded(raw))) {
     const direction = /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/u.test(decoded(raw))
-    add('danger', 'Caracteres invisíveis ou de controle', direction
+    add('danger', 'link.control', 'Caracteres invisíveis ou de controle', direction
       ? 'Há marcas de direção que podem inverter a exibição de partes do endereço. Peça o endereço por outro canal.'
       : 'Há um caractere oculto, um separador ou uma quebra de linha que pode mudar a leitura do endereço. Peça um novo link.')
   }
   if (address.includes('\\')) {
-    add('warning', 'Barra invertida', 'O navegador pode interpretar essa barra como uma divisão do endereço. Confira o host reconhecido.')
+    add('warning', 'link.backslash', 'Barra invertida', 'O navegador pode interpretar essa barra como uma divisão do endereço. Confira o host reconhecido.')
   }
   const path = decoded(url.pathname)
   findings.push(...inspectBrazilianLink(name, path))
   if (protocol === 'http') {
-    add('warning', 'Conexão HTTP', 'O endereço começa sem proteção de transporte. Procure a página HTTPS oficial do fornecedor.')
+    add('warning', 'link.http', 'Conexão HTTP', 'O endereço começa sem proteção de transporte. Procure a página HTTPS oficial do fornecedor.')
   }
   if (ipv6 || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    add('warning', 'Endereço IP direto', 'O endereço usa um IP. Confirme com o remetente se ele corresponde ao servidor esperado.')
+    add('warning', 'link.ip', 'Endereço IP direto', 'O endereço usa um IP. Confirme com o remetente se ele corresponde ao servidor esperado.')
   } else if (/(?:^|\.)xn--/i.test(name) || /[^\x00-\x7f]/.test(decoded(authority.split('@').at(-1)))) {
-    add('warning', 'Domínio internacionalizado', 'Letras de alfabetos diferentes podem parecer iguais. O navegador pode usar o prefixo xn-- para representar essas letras. Confira a grafia com a do site oficial.')
+    add('warning', 'link.idn', 'Domínio internacionalizado', 'Letras de alfabetos diferentes podem parecer iguais. O navegador pode usar o prefixo xn-- para representar essas letras. Confira a grafia com a do site oficial.')
   }
   if (url.port) {
-    add('warning', 'Porta fora do padrão', 'O serviço usa uma porta diferente da habitual para esse protocolo. Confirme se era a esperada.')
+    add('warning', 'link.port', 'Porta fora do padrão', 'O serviço usa uma porta diferente da habitual para esse protocolo. Confirme se era a esperada.')
   }
 
   let risk = filenameRisk(path)
@@ -83,20 +83,20 @@ function analyze(raw) {
     }
   }
   if (shorteners.has(name.replace(/^www\./, ''))) {
-    add('warning', 'Link encurtado', 'O endereço usa um encurtador conhecido. Peça o link direto antes de prosseguir.')
+    add('warning', 'link.short', 'Link encurtado', 'O endereço usa um encurtador conhecido. Peça o link direto antes de prosseguir.')
   }
   if (indirect) {
-    add('warning', 'Possível redirecionamento', 'Um parâmetro sugere outro destino. Confirme por conta própria a página oficial do download.')
+    add('warning', 'link.redirect', 'Possível redirecionamento', 'Um parâmetro sugere outro destino. Confirme por conta própria a página oficial do download.')
   }
   if (risk === 2) {
-    add('danger', 'Dupla extensão suspeita', 'O nome sugere um documento ou mídia, mas termina com uma extensão associada a programas ou conteúdo ativo.')
+    add('danger', 'link.double', 'Dupla extensão suspeita', 'O nome sugere um documento ou mídia, mas termina com uma extensão associada a programas ou conteúdo ativo.')
   } else if (risk === 1) {
-    add('warning', 'Download com extensão sensível', 'O nome sugere um programa, script, atalho ou formato com conteúdo ativo. Confirme a origem antes de baixar.')
+    add('warning', 'link.active', 'Download com extensão sensível', 'O nome sugere um programa, script, atalho ou formato com conteúdo ativo. Confirme a origem antes de baixar.')
   }
   if (secret) {
-    add('warning', 'Possível token de acesso', 'O link pode conceder acesso privado ou temporário. Evite compartilhá-lo ou colá-lo em verificadores externos.', 'share')
+    add('warning', 'link.token', 'Possível token de acesso', 'O link pode conceder acesso privado ou temporário. Evite compartilhá-lo ou colá-lo em verificadores externos.', 'share')
   }
-  add('limit', 'Somente o endereço foi examinado', 'Nenhum site foi acessado. O destino final, o conteúdo do arquivo e a presença de vírus continuam desconhecidos.')
+  add('limit', 'link.only', 'Somente o endereço foi examinado', 'Nenhum site foi acessado. O destino final, o conteúdo do arquivo e a presença de vírus continuam desconhecidos.')
   return {host, protocol, port:url.port, findings}
 }
 

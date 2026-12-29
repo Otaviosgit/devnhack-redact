@@ -155,12 +155,12 @@ async function setup(t,portable){
     assert.equal(await p.inputValue('#candidateLink'),'')
     assert.equal(await p.locator('#downloadReport a').count(),0)
   }
-  async function advance(hours,renewFixture=false){
+  async function advance(hours,renewFixture=false,omit=null){
     now+=hours*hour
     if(renewFixture){
       // Uma nova coleta assinada pode confirmar os mesmos bytes do índice.
       const previous=release.packets
-      const updated=entries.flatMap((entry,i)=>now-previous[i].at>=linkFeeds[i].interval
+      const updated=entries.flatMap((entry,i)=>entry.id!==omit&&now-previous[i].at>=linkFeeds[i].interval
         ?[{...entry,at:now,serial:previous[i].serial+1}]:[])
       release=await signChannel({previous,entries:updated,privateKey,now})
     }
@@ -396,4 +396,28 @@ test('Web · baixa só o conteúdo que mudou, recusa inconsistência e bloqueia 
   assert.equal(await rating(),empty)
   assert.match(await proof.textContent(),/edição 2/)
   assert.deepEqual(calls,[...initial,'manifest','phishunt','manifest','phishunt','manifest'])
+})
+test('Coleta parcial assinada · Phishunt vence sem herdar frescor das demais fontes e volta após nova coleta', {timeout:90000},async t=>{
+  const {p,options,rail,success,paste,advance,bundle,calls}=await setup(t,false)
+  await rail.locator('.feed-privacy summary').click()
+  await options.first().click()
+  await success()
+  await paste('https://'+suspicious+'/restrito')
+  const source=()=>bundle().packets.find(e=>e.id==='phishunt')
+  const first=source()
+  assert.match(await p.textContent('#alerts'),/Phishunt/)
+  await advance(13,true,'phishunt')
+  await p.waitForFunction(()=>document.querySelector('.feed-note').textContent.includes('parcial'))
+  assert.deepEqual(source(),first)
+  assert.match(await rail.locator('[data-source=phishunt]').textContent(),/já venceu/)
+  assert.match(await p.textContent('#scopeLabel'),/3 de 4/)
+  assert.match(await p.textContent('#scopeLimit'),/Suspeitas recentes fora do prazo/)
+  assert.doesNotMatch(await p.textContent('#alerts'),/Phishunt/)
+  await advance(2,true)
+  await success()
+  assert.equal(source().serial,first.serial+1)
+  assert.equal(source().at,first.at+15*hour)
+  assert.match(await p.textContent('#scopeLabel'),/4 de 4/)
+  assert.match(await p.textContent('#alerts'),/Phishunt/)
+  assert.deepEqual(calls,[...initial,'manifest','manifest'])
 })

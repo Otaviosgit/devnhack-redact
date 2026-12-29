@@ -44,7 +44,7 @@ export function domainInfo(host){
     info.domain=labels.slice(start-1).join('.')
     if(privateSuffix)return block('Este nome pode identificar uma conta em hospedagem compartilhada. Mantenha-o em privado.')
     if(aliases.has(info.domain))return block('Este domínio pode representar um endereço IP ou um serviço local. Mantenha-o em privado.')
-    if(/^[a-f\d]{24,}$/i.test(labels[start-1]))return block('O nome parece conter um identificador. Por privacidade, evite a consulta.')
+    if(/^[a-f\d]{24,}$/i.test(labels[start-1]))return {...block('O nome parece conter um identificador. Por privacidade, evite a consulta.'),localOnly:true}
     return {...info,allowed:true}
   }catch{
     return block(invalid)

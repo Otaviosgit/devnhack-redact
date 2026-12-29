@@ -21,7 +21,8 @@ const local = address => inspectLink('https://' + address).findings.filter(f =>
 function expect(address, level, title) {
   const matches = local(address)
   assert.deepEqual(matches.map(f => [f.level,f.title]), [[level,title]], address)
-  assert.deepEqual(Object.keys(matches[0]).sort(), ['detail','level','scope','title'])
+  assert.match(matches[0].code,/^[a-z]+\.[a-z.]+$/i)
+  assert.deepEqual(Object.keys(matches[0]).sort(), ['code','detail','level','scope','title'])
   assert.equal(matches[0].scope, 'open')
   return matches[0].detail
 }

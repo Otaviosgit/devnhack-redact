@@ -141,3 +141,59 @@ test('Parâmetros inconsistentes e histórico ambíguo falham antes do transport
   ])await assert.rejects(collectLinks({read,...bad}),e=>!e.message.includes(marker))
   assert.equal(calls,0)
 })
+
+test('Phishunt · 18 rótulos hexadecimais são comparáveis sem liberar a consulta externa',async()=>{
+  const {domainInfo}=await import('../public/core/domains.js')
+  const now=start+6*hour
+  const names=Array.from({length:18},(_,i)=>i.toString(16).padStart(32,'a')+'.com')
+  const urls=names.map(host=>'https://'+host+'/ficticio').join('\n')
+  const report=[]
+  const input=fixture(linkFeeds[2],784)+'\n'+urls+'\nhttps://com/'
+  const run=read=>collectLinks({now,previous,diagnose:e=>report.push(e),read})
+  const res=await run(async()=>input)
+  assert.equal(res.entries[0].count,802)
+  const index=openLinkIndex(linkFeeds[2],res.entries[0],now)
+  for(const host of names){
+    assert.equal(domainInfo(host).allowed,false)
+    assert.equal(listedHost(index,host),true)
+  }
+  assert.equal(listedHost(index,'com'),false)
+  assert.deepEqual(report,[])
+  for(const [read,code] of [[async()=>input+'\nhttps://invalido.test/'.repeat(18),'ROWS'],
+    [async()=>fixture(linkFeeds[2],52),'VOLUME'],[async()=>{throw Object.assign(Error(marker),{code:marker})},'NETWORK']]){
+    assert.deepEqual((await run(read)).failed,['phishunt'])
+    assert.deepEqual(report.pop(),{id:'phishunt',code})
+  }
+})
+test('Uma edição incorporada mais recente exige nova coleta e só antecipa as fontes defasadas',async()=>{
+  const now=start+minute
+  const older=previous.map(row=>({...row,at:seed(row.id).at-1000}))
+  const calls=[]
+  const round=(history,time,omit=null)=>collectLinks({previous:history,now:time,read:async f=>{
+    calls.push(f.id)
+    if(f.id===omit)throw Error(marker)
+    return fixture(f)
+  }})
+  const first=await round(older,now,'phishunt')
+  assert.deepEqual(calls,ids)
+  assert.deepEqual(first.failed,['phishunt'])
+  assert.equal(first.entries.length,3)
+  for(const e of first.entries){
+    assert.equal(e.at,now)
+    assert.notEqual(e.digest,seed(e.id).digest)
+    assert.equal(e.serial,older.find(x=>x.id===e.id).serial+1)
+  }
+  const merged=older.map(h=>first.entries.find(e=>e.id===h.id)??h)
+  calls.length=0
+  const retry=await round(merged,now+minute)
+  assert.deepEqual(calls,['phishunt'])
+  assert.equal(retry.entries[0].at,now+minute)
+  assert.equal(retry.entries[0].serial,13)
+  const complete=merged.map(h=>h.id==='phishunt'?retry.entries[0]:h)
+  calls.length=0
+  assert.deepEqual((await round(complete,now+2*minute)).skipped,ids)
+  assert.deepEqual(calls,[])
+  const equal=previous.map(row=>({...row,at:seed(row.id).at}))
+  assert.deepEqual((await round(equal,now)).skipped,ids)
+  assert.deepEqual(calls,[])
+})

@@ -1,3 +1,4 @@
+import {compareCopies} from './ui/compare.js'
 import {openImage,drawMask,drawNote,renderImage} from './core/image.js'
 import {detectText,sanitizeText,textLimit} from './core/text.js'
 import {runOCR} from './core/ocr.js'
@@ -75,6 +76,7 @@ if('serviceWorker' in navigator&&!bundled) {
 function help(kind) {
   const {body}=modal({privacy:'Privacidade e uso offline',help:'Como usar o Redact',keys:'Atalhos de teclado',inspectHelp:'Como revisar'}[kind])
   function part(title,text) {body.append(el('h3','',title),el('p','',text))}
+  if(kind==='keys')part('Alt + 1, 2, 3 ou 4','Proteger imagem, verificar arquivo, verificar link ou conferir a cópia.')
   if(mode==='downloads'&&kind==='keys'){
     part('Ctrl + O','Selecionar um arquivo para a triagem local.')
     part('Enter','Verificar o link ou comparar o SHA-256 no campo em foco.')
@@ -87,7 +89,7 @@ function help(kind) {
     if(document.querySelector('meta[name="redact-static"]'))part('Privacidade na web','Ao abrir o site, o navegador baixa o editor e pode consultar versões novas. A hospedagem pode registrar seu IP. Offline estrito suspende as consultas de regras. Para evitar conexões desde a abertura, use o HTML portátil em modo offline estrito.')
     part('YARA-X no navegador','Ao escolher um arquivo, o Redact compara os bytes com regras locais em WebAssembly. Nenhum arquivo, trecho ou hash é enviado a serviços de reputação. A análise não executa o conteúdo e pode deixar riscos passar.')
     part('Central de proteção','Escolha Essencial para economizar memória, Avançada para ampliar a análise ou Profunda para aplicar todas as regras das fontes ativas. Em Fontes e regras, confira data, autoria e licença. Cada mudança vale para o próximo arquivo e só nesta sessão.')
-    part('Atualizações da base',bundled?'O HTML local começa em modo offline estrito. Você pode importar uma base assinada ou autorizar uma consulta ao GitHub a cada 24 horas. O GitHub poderá ver seu IP e dados técnicos de conexão. Arquivos, nomes e hashes ficam no seu dispositivo.':'Com as atualizações automáticas ativas, o Redact consulta o canal do próprio servidor a cada 24 horas de uso online. Esse servidor pode ver seu IP e dados técnicos de conexão. Em Downloads, escolha Offline estrito para suspender as consultas.')
+    part('Atualizações da base',bundled?'O HTML local começa em modo offline estrito. Você pode importar uma base assinada ou autorizar uma consulta ao GitHub a cada 24 horas. O GitHub poderá ver seu IP e dados técnicos de conexão. Arquivos, nomes e hashes ficam no seu dispositivo.':'Com as atualizações automáticas ativas, o Redact consulta o canal do próprio servidor a cada 24 horas de uso online. Esse servidor pode ver seu IP e dados técnicos de conexão. Em Verificar arquivo, escolha Offline estrito para suspender as consultas.')
     part('Central de fontes','A comparação de links acontece no aparelho. Nas edições compatíveis, autorizar a renovação permite buscar bases assinadas no canal de links. Os servidores podem ver seu IP. É possível escolher as fontes antes de autorizar.')
     part('Preferências e histórico','O navegador pode lembrar a política de atualização e guardar bases públicas verificadas, revisões e horários. Limpar a sessão descarta os trabalhos. Para remover a base salva e as preferências, limpe os dados desta origem no navegador.')
     part('ClamAV opcional',bundled||location.protocol==='https:'||document.querySelector('meta[name="redact-static"]')?'Esta edição não acessa o motor do computador. Para a varredura, use Abrir Redact.exe no Windows.':'Ao escolher Verificar com ClamAV, a aba passa os bytes ao auxiliar neste computador. Ele usa temporários e tenta removê-los ao terminar. Descartar solicita cancelamento. O processo local pode demorar a parar. Atualizar bases usa a internet e expõe dados técnicos ao distribuidor, sem enviar amostras.')
@@ -200,6 +202,7 @@ function change(next,member=null,intro=false){
   document.querySelector('.bar').hidden=mode==='downloads'
   $('dropCover').lastChild.textContent=mode==='downloads'?'Solte para verificar':'Solte para abrir localmente'
   if(mode!=='downloads')downloads.leave()
+  else downloads.activate(false)
   $('desk').hidden=mode==='batch'||mode==='downloads';$('batch').hidden=mode!=='batch'
   $('workspace').hidden=mode!=='image';$('writer').hidden=mode!=='text'
   $('open').hidden=!!member;$('backBatch').hidden=!member
@@ -219,6 +222,14 @@ function change(next,member=null,intro=false){
 }
 const smallScreen=()=>phone.matches
 all('[data-mode]').forEach(b=>b.onclick=()=>change(b.dataset.mode))
+on('navLink',()=>{
+  if(mode!=='downloads')change('downloads')
+  downloads.activate(true)
+})
+on('compareCopies',()=>{
+  $('compareCopies').focus({preventScroll:true})
+  compareCopies(modal)
+})
 on('backBatch',()=>change('batch'))
 
 // O inspetor mostra tipos e estados, sem imprimir o conteúdo reconhecido.
@@ -670,6 +681,14 @@ on('verify',async()=>{
 window.addEventListener('keydown',e=>{
   if(dialog.open||e.isComposing)return
   const k=e.key.toLowerCase()
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!busy&&/^[1-4]$/.test(k)){
+    e.preventDefault()
+    const targets=['[data-mode=image]','[data-mode=downloads]','#navLink','#compareCopies']
+    const button=document.querySelector(targets[Number(k)-1])
+    button.focus()
+    button.click()
+    return
+  }
   if(e.ctrlKey||e.metaKey){
     if(k==='o'&&!batchJob){e.preventDefault();choose()}
     if(mode==='downloads')return

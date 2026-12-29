@@ -20,7 +20,9 @@
 Você precisa abrir uma ocorrência. A captura mostra o erro, mas também exibe um telefone e um endereço IP. O log ajuda a reproduzir o problema, mas identifica a mesma pessoa em várias requisições. O **DevnHack Redact** permite retirar esses dados e conferir o que a outra pessoa vai receber.
 
 <a id="primeira-copia"></a>
-**Redact 0.9.0** · As duas edições abrem em modo offline estrito. A diferença está em como você recebe as bases de links.
+> **Redact & Check · antes de abrir, antes de compartilhar.** Confira a [ficha de arquivos e links](docs/CONCLUSAO.md), a leitura de [QR e e-mails](docs/MENSAGENS.md) e a [comparação de uma cópia salva](docs/COMPARAR.md). O reconhecimento de riscos funciona no dispositivo. As opções experimentais de RDAP e IA usam simulações locais.
+
+**Redact 0.10.0** · As duas edições abrem em modo offline estrito. A diferença está em como você recebe as bases de links.
 
 - [**Baixar Redact-Atualizavel.html**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact-Atualizavel.html) permite autorizar a atualização das bases de links. Abra **Configurações → Regras → Automáticas** e depois **Fontes → Atualizações e privacidade → Ativar atualizações de links**. A primeira opção também permite verificar as regras de arquivos.
 - [**Baixar Redact.html**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) aceita bases de links por importação local. Os endereços de atualização de links ficam bloqueados na política de rede deste arquivo.
@@ -29,7 +31,7 @@ A verificação de links ocorre no aparelho. Ao autorizar atualizações, o GitH
 
 ## Sua primeira cópia
 
-1. [**Baixe o Redact.html 0.9.0**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) e abra o arquivo no navegador. Se preferir, abra [o arquivo no repositório](Redact.html) e clique em **Download raw file**. O HTML funciona sem rede desde a primeira abertura. Use um navegador atualizado que permita abrir HTML local com JavaScript e WebAssembly.
+1. [**Baixe o Redact.html 0.10.0**](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/Redact.html) e abra o arquivo no navegador. Se preferir, abra [o arquivo no repositório](Redact.html) e clique em **Download raw file**. O HTML funciona sem rede desde a primeira abertura. Use um navegador atualizado que permita abrir HTML local com JavaScript e WebAssembly.
 2. Use a captura fictícia que já vem no editor. O e-mail e o telefone estão cobertos. O endereço IP ainda está visível.
 3. Em **Conteúdo**, selecione a sugestão do IP, confira as bordas da área e clique em **Proteger**. Use **Metadados** para descobrir quais grupos de informação acompanham o arquivo original.
 4. Abra **Verificar e exportar** ou, no celular, **Exportar**. Amplie a prévia e procure dados que ficaram de fora. Volte ao editor se precisar cobrir mais alguma coisa.
@@ -55,17 +57,17 @@ Na imagem abaixo, os três campos passaram pela revisão. **Ainda dá para ler �
 <a id="downloads"></a>
 ## Antes de abrir um arquivo ou link
 
-**No navegador do celular ou computador**, entre em **Downloads → Arquivo** e toque em **Testar YARA-X**. O exemplo simula um perfil de gerenciamento de celular. Para revisar um arquivo seu, toque em **Escolher arquivo**. A verificação começa automaticamente, sem instalação, conta ou chave de API. Em celulares que abrem arquivos HTML apenas no visualizador, a execução local pode ficar indisponível.
+**No navegador do celular ou computador**, entre em **Verificar arquivo** e toque em **Testar YARA-X**. O exemplo simula um perfil de gerenciamento de celular. Para revisar um arquivo seu, toque em **Escolher arquivo**. A verificação começa automaticamente, sem instalação, conta ou chave de API. Em celulares que abrem arquivos HTML apenas no visualizador, a execução local pode ficar indisponível.
 
-**Para usar o ClamAV no Windows x64**, prepare o iniciador conforme o [guia do antivírus](docs/CLAMAV.md#validação-reproduzível) e dê dois cliques em **Abrir Redact.exe**. O executável não acompanha o repositório. Mantenha a janela aberta. Em **Downloads → ClamAV local**, confira a base diária. Se necessário, use **Atualizar bases**. Selecione um arquivo e clique em **Verificar com ClamAV** no relatório. A primeira configuração e a atualização das assinaturas requerem internet. A varredura ocorre neste computador, sem chave de API.
+**Para usar o ClamAV no Windows x64**, prepare o iniciador conforme o [guia do antivírus](docs/CLAMAV.md#validação-reproduzível) e dê dois cliques em **Abrir Redact.exe**. O executável não acompanha o repositório. Mantenha a janela aberta. Em **Verificar arquivo → ClamAV local**, confira a base diária. Se necessário, use **Atualizar bases**. Selecione um arquivo e clique em **Verificar com ClamAV** no relatório. A primeira configuração e a atualização das assinaturas requerem internet. A varredura ocorre neste computador, sem chave de API.
 
-O [YARA-X em WebAssembly](docs/YARA-X.md) verifica o arquivo no próprio aparelho. A edição 0.9.0 acompanha a base inicial de **5.280 regras** de 11 origens, incluindo oito coleções do [YARA Forge](docs/FORGE.md), [Bartblaze](docs/BARTBLAZE.md), [ReversingLabs](docs/FONTES-REGRAS.md) e DevnHack. O número de regras não mede a eficácia da detecção.
+O [YARA-X em WebAssembly](docs/YARA-X.md) verifica o arquivo no próprio aparelho. A edição 0.10.0 acompanha a base inicial de **5.280 regras** de 11 origens, incluindo oito coleções do [YARA Forge](docs/FORGE.md), [Bartblaze](docs/BARTBLAZE.md), [ReversingLabs](docs/FONTES-REGRAS.md) e DevnHack. O número de regras não mede a eficácia da detecção.
 
 Na **Central de proteção**, escolha a análise da próxima verificação. Com todas as fontes ligadas, a **Essencial** usa 1.600 regras, a **Avançada** usa 3.600 e a **Profunda** usa 5.280. Em **Fontes e regras** você pode buscar por autor, consultar licenças e desativar fontes externas durante a sessão. Teste com o botão **Testar YARA-X**.
 
 ### Regras atualizadas sem instalar nada
 
-Abra **Downloads → Central de proteção → Atualizações**. A escolha pode ser alterada a qualquer momento.
+Abra **Verificar arquivo → Central de proteção → Atualizações**. A escolha pode ser alterada a qualquer momento.
 
 - **Offline estrito** é a opção inicial do HTML portátil. Se quiser transferir as regras sem fazer uma consulta pelo Redact, baixe [o pacote assinado](https://github.com/Otaviosgit/devnhack-redact/raw/refs/heads/main/canal/regras.json) em outro dispositivo. Use **Base assinada e histórico → Importar**. Também é possível exportar a base atual.
 - **Automáticas** permite ao HTML consultar o GitHub quando estiver aberto, online e com a aba visível. Após uma consulta, o intervalo automático é de 24 horas. O GitHub pode ver seu IP e dados técnicos da conexão. Todos consultam o mesmo manifesto público. Somente uma revisão mais recente exige baixar o pacote de regras. **Atualizar agora** antecipa a consulta.
@@ -74,13 +76,15 @@ A verificação de assinatura e os testes do motor acontecem no dispositivo. Se 
 
 As edições executadas por um servidor do Redact consultam apenas a própria origem. O ClamAV é opcional no Windows e tem atualização separada.
 
-Em **Downloads**, escolha **Usar exemplo fictício**. O arquivo parece um recibo em PDF pelo nome, mas termina em `.js`. O Redact aponta a extensão dupla e explica o que verificar antes de tomar uma decisão.
+Em **Verificar arquivo**, escolha **Usar exemplo fictício**. O arquivo parece um recibo em PDF pelo nome, mas termina em `.js`. O Redact aponta a extensão dupla e explica o que verificar antes de tomar uma decisão.
 
-- **Arquivo** lê um download de até 256 MiB no computador ou 64 a 128 MiB no celular, conforme o dispositivo, sem executá-lo. No Windows x64, o ClamAV opcional aceita até 1 GiB. Acima do limite do navegador, a etapa inicial só confere nome e SHA-256. Compara nome e tipo provável, sinaliza possíveis ações em PDFs, macros em documentos Office, riscos na estrutura de ZIPs e outros indícios. Você pode comparar o SHA-256 com o valor do fornecedor ou importar uma lista de bloqueio local.
-- **Link** compara o servidor com alertas do PhishDestroy e suspeitas do Phishunt. A Central de fontes também usa os domínios bancários do Banco Central para identificar possíveis imitações. Há exemplos fictícios de multa e Pix. O aplicativo não visita o destino. O HTML padrão inclui a coleta da distribuição. Na [Central de fontes](docs/CANAL-LINKS.md), escolha as bases, consulte a data de coleta e transfira pacotes assinados entre as duas edições. Bases vencidas ficam fora da comparação.
+- **Verificar arquivo** lê um download de até 256 MiB no computador ou 64 a 128 MiB no celular, conforme o dispositivo, sem executá-lo. No Windows x64, o ClamAV opcional aceita até 1 GiB. Acima do limite do navegador, a etapa inicial só confere nome e SHA-256. Compara nome e tipo provável, sinaliza possíveis ações em PDFs, macros em documentos Office, riscos na estrutura de ZIPs e outros indícios. Você pode comparar o SHA-256 com o valor do fornecedor ou importar uma lista de bloqueio local.
+- **Verificar link** compara o servidor com alertas do PhishDestroy e suspeitas do Phishunt. A Central de fontes também usa os domínios bancários do Banco Central para identificar possíveis imitações. Há exemplos fictícios de multa e Pix. O aplicativo não visita o destino. O HTML padrão inclui a coleta da distribuição. Na [Central de fontes](docs/CANAL-LINKS.md), escolha as bases, consulte a data de coleta e transfira pacotes assinados entre as duas edições. Bases vencidas ficam fora da comparação.
 - **Limpar análise** descarta o resultado. A lista de hashes importada permanece em memória até ser descartada ou até a limpeza da sessão. As listas públicas de fraude podem ficar no navegador.
 
-![Área Downloads do Redact com análise de arquivo e opção para conferir links](docs/protecao.png)
+Para experimentar sem dados pessoais, use **Verificar arquivo → Foto com GPS**. Na ficha, escolha **Proteger uma cópia** e revise a imagem. Com **Conferir a cópia**, você também pode comparar uma foto original do dispositivo e o PNG salvo pelo editor.
+
+![Exemplo fictício com GPS detectado e botão para proteger uma cópia](docs/protecao.png)
 
 **Ausência de detecção não garante segurança.** A [pesquisa e os limites](docs/DOWNLOADS.md) explicam a escolha local, a ausência de consulta ao VirusTotal e as alternativas avaliadas. A [linha de comando](proximas/cli/ANTIVIRUS.md) continua opcional.
 
@@ -183,12 +187,12 @@ O [guia de revisão](docs/REVISAO.md) traz o roteiro manual, os resultados dos t
 
 A [CLI de texto](proximas/cli/README.md) e a [extensão de navegador](proximas/extensao/README.md) são experimentais. As próximas validações do editor incluem aparelhos físicos, outros navegadores e mais exemplos de OCR.
 
-O [roteiro de segurança cotidiana](docs/DOWNLOADS.md#próximas-propostas-por-prioridade) prioriza ampliar a validação do ClamAV em outros ambientes, conferir QR codes antes de abrir, reconhecer sinais de golpes em mensagens e revisar planilhas antes do compartilhamento.
+O [roteiro de segurança cotidiana](docs/DOWNLOADS.md#próximas-propostas-por-prioridade) prioriza ampliar a validação do ClamAV em outros ambientes, oferecer tarjas para QR Codes e ampliar a análise de mensagens e revisar planilhas antes do compartilhamento.
 
 ## Licença e créditos
 
 O código próprio do DevnHack Redact é distribuído sob a [licença MIT](LICENSE). Ao reutilizá-lo, mantenha o aviso de direitos autorais e o texto da licença. [Referência da Open Source Initiative](https://opensource.org/license/mit).
 
-As fontes [Archivo](public/assets/fonts/archivo-OFL.txt) e [IBM Plex Mono](public/assets/fonts/ibmplexmono-OFL.txt) e os [ícones Lucide](public/assets/lucide-LICENSE.txt) mantêm suas licenças originais. O [YARA-X](public/assets/yara-x/LICENSE.txt) é distribuído sob a BSD-3-Clause. O [SHA-256 incremental de @noble/hashes](public/assets/sha256/LICENSE.txt) mantém o aviso MIT. As [licenças e atribuições do catálogo](public/assets/rules/LICENSE.txt) acompanham os pacotes, inclusive o HTML portátil. MIT, BSD-2-Clause, DRL-1.1 e CC BY-SA 4.0 aplicam-se aos respectivos conjuntos de regras.
+As fontes [Archivo](public/assets/fonts/archivo-OFL.txt) e [IBM Plex Mono](public/assets/fonts/ibmplexmono-OFL.txt) e os [ícones Lucide](public/assets/lucide-LICENSE.txt) mantêm suas licenças originais. O [jsQR](public/assets/qr/LICENSE.txt) acompanha o aplicativo sob Apache 2.0. O [YARA-X](public/assets/yara-x/LICENSE.txt) é distribuído sob a BSD-3-Clause. O [SHA-256 incremental de @noble/hashes](public/assets/sha256/LICENSE.txt) mantém o aviso MIT. As [licenças e atribuições do catálogo](public/assets/rules/LICENSE.txt) acompanham os pacotes, inclusive o HTML portátil. MIT, BSD-2-Clause, DRL-1.1 e CC BY-SA 4.0 aplicam-se aos respectivos conjuntos de regras.
 
 Os [créditos das bases de links](public/assets/links/SOURCES.txt) acompanham os índices. A derivação do cadastro do Banco Central permanece independente sob ODbL 1.0 e está disponível em JSON na Central de fontes. Os dados de alertas usam CC0. A [licença do repositório PhishDestroy](public/assets/links/LICENSE.txt) foi mantida.

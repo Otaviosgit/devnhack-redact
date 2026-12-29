@@ -34,8 +34,9 @@ if(process.platform==='win32'){
 }
 const browser=await webkit.launch({headless:true,executablePath,env})
 
-async function check(url){
-  const ctx=await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},
+async function check(url,desktop=false){
+  const width=desktop?1440:390
+  const ctx=await browser.newContext({...(desktop?{}:devices['iPhone 13']),viewport:{width,height:desktop?920:844},
     locale:'pt-BR',reducedMotion:'reduce',serviceWorkers:'block'})
   try{
     const allowed=new Set([url.href])
@@ -52,6 +53,7 @@ async function check(url){
     await ctx.routeWebSocket('**/*',socket=>{unexpected++;return socket.close()})
     const page=await ctx.newPage()
     page.on('pageerror',()=>errors++)
+    const press=selector=>desktop?page.click(selector):page.tap(selector)
     page.setDefaultTimeout(20000)
     async function checkWidth(){
       const widths=await page.evaluate(async()=>{
@@ -59,7 +61,7 @@ async function check(url){
         const view=document.querySelector('#downloads')
         return [innerWidth,document.documentElement.scrollWidth,view.scrollWidth-view.clientWidth]
       })
-      assert.deepEqual(widths,[390,390,0],'Transbordamento horizontal em '+url.protocol)
+      assert.deepEqual(widths,[width,width,0],'Transbordamento horizontal em '+url.protocol)
     }
     await page.goto(url.href+'#downloads')
     const demo=page.locator('#yaraDemo')
@@ -67,7 +69,8 @@ async function check(url){
     await checkWidth()
     scanning=true
     const start=performance.now()
-    await demo.tap()
+    if(desktop)await page.locator('#scanModes label').first().click()
+    await press('#yaraDemo')
     // A compilação do catálogo no WebKit pode ultrapassar 20 s. Espere o
     // estado final do motor (limite de 45 s), inclusive em caso de falha.
     const result=page.locator('#yaraResult[data-state]')
@@ -82,41 +85,50 @@ async function check(url){
     assert.match(await result.innerText(),/Essencial/)
     assert((await result.innerText()).includes(count.toLocaleString('pt-BR')+' regras verificadas'))
     await checkWidth()
-    await page.tap('#byLink')
+    await press('#navLink')
+    assert.equal(await page.innerText('#downloadTitle'),'Antes de clicar.')
     assert.equal(await page.locator('#linkLists .feed-row').count(),4)
-    await page.tap('#linkLists [data-source="bcb"] summary')
-    await page.tap('#linkLists .feed-privacy summary')
+    await press('#linkLists [data-source="bcb"] summary')
+    await press('#linkLists .feed-privacy summary')
     await checkWidth()
-    await page.tap('#pixDemo')
+    await press('#pixDemo')
     assert.equal(await page.textContent('#linkRating'),'Fortes indícios de golpe')
-    await page.tap('#easyExplanation summary')
+    await press('#easyExplanation summary')
     assert.match(await page.innerText('#easyText'),/Pix/)
     await checkWidth()
-    await page.tap('#forgetResult')
+    await press('#forgetResult')
     await page.fill('#candidateLink','https://falso@site.test/privado?token=ficticio')
-    await page.tap('#checkLink')
+    await press('#checkLink')
     assert.equal(await page.textContent('.actual-host'),'site.test')
-    await page.tap('#easyExplanation summary')
+    await press('#easyExplanation summary')
     assert.match(await page.innerText('#easyText'),/depois/)
-    await page.tap('#settings')
-    await page.tap('#preference2')
+    await press('#settings')
+    await press('#preference2')
     await checkWidth()
-    await page.tap('#close')
+    await press('#close')
     assert.equal(await page.evaluate(()=>document.activeElement.id),'settings')
     assert.equal(await page.textContent('.actual-host'),'site.test')
-    await page.tap('#byFile')
-    await page.tap('#photoDemo')
+    await press('#byFile')
+    await press('#photoDemo')
     await page.waitForSelector('#editPhoto',{timeout:60000})
     assert.match(await page.innerText('#shareAdvice'),/coordenadas GPS/)
-    await page.tap('#editPhoto')
+    assert.match(await page.textContent('#caseSheet'),/Nenhum código decodificado|qr\.action/)
+    assert.ok(await page.evaluate(()=>document.querySelector('#editPhoto').getBoundingClientRect().top<document.querySelector('#verdict').getBoundingClientRect().top))
+    await press('#caseSheet summary')
+    await checkWidth()
+    await press('#caseSheet summary')
+    await press('#compareCopies')
+    await page.waitForSelector('#compareRun')
+    await press('#close')
+    await press('#editPhoto')
     await page.waitForSelector('#sheet')
-    await page.tap('#verify')
-    await page.tap('.review .photo-review summary')
+    await press('#verify')
+    await press('.review .photo-review summary')
     assert.match(await page.innerText('.review .photo-review'),/Localização GPS\s+Lido\s+Retirado/)
     assert.ok(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth))
     assert.equal(unexpected,0,'Tráfego inesperado durante o teste')
     assert.equal(errors,0,'Erro de página durante o teste')
-    console.log('WebKit',browser.version(),url.protocol,'390 × 844 —',count,'regras em',elapsed,'—',verdict,'— sem tráfego externo nem transbordamento')
+    console.log('WebKit',browser.version(),url.protocol,width+' px —',count,'regras em',elapsed,'—',verdict,'— sem tráfego externo nem transbordamento')
   }finally{
     await ctx.close()
   }
@@ -125,6 +137,10 @@ async function check(url){
 try{
   await check(server)
   await check(portable)
+  if(process.argv.includes('--desktop')){
+    await check(server,true)
+    await check(portable,true)
+  }
 }finally{
   await browser.close()
 }

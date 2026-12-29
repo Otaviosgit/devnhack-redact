@@ -89,3 +89,71 @@
   #verdictBox h2{font-size:18px}
   .settings-section .icon{display:none}
 }
+/* As ações principais ficam acessíveis sem abrir um menu. */
+header nav{gap:clamp(14px,1.35vw,27px);white-space:nowrap}
+header nav button{gap:6px;font-size:14px}
+header nav button .nav-extra{margin-left:-3px}
+header nav button:focus-visible,#shareTitle:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:4px}
+#sheet.intro:after,#pixels .anim{animation:none;display:none}
+#reportTop{scroll-margin-top:22px}
+#shareReview #editPhoto{margin-top:13px}
+.privacy-first #shareReview{margin:0 0 16px;padding:0 0 14px;border-top:0}
+.privacy-first #shareTitle{font-size:clamp(19px,1.65vw,25px);line-height:1.2;letter-spacing:-.03em}
+.privacy-first #editPhoto{background:var(--lime);color:#12170a;border-color:var(--lime)}
+.privacy-first #verdictBox{padding:14px}
+.privacy-first #verdict{font-size:18px}
+.privacy-first #verdictBox p{font-size:14px}
+#caseSheet{min-width:0}
+.case-sheet{margin-top:18px;padding:15px 0 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.case-sheet p{margin-top:9px}
+.sheet-rows{margin:15px 0}
+.sheet-line{display:grid;grid-template-columns:minmax(120px,40%) minmax(0,1fr);gap:15px;align-items:start;border-top:1px solid var(--line);padding:12px 0;font-size:14px}
+.sheet-line label{display:flex;gap:9px;min-height:30px;cursor:pointer;align-items:flex-start;line-height:1.38}
+.sheet-line small{color:#b9c0b5;font-size:11px}
+.sheet-line input{width:17px;height:17px;flex:none;accent-color:var(--lime);margin-top:1px}
+.sheet-line bdi,.sheet-line .link{display:block;white-space:pre-wrap;margin:6px 0 0}
+.sheet-line .link{color:var(--lime);font-size:14px;min-height:32px}
+.sheet-line p{font-size:13px}
+.case-preview{margin:16px 0;white-space:pre-wrap;padding:14px;background:#0003;border:1px solid var(--line);border-radius:10px;font:12px/1.65 Plex,monospace}
+.case-sheet .actions{margin-top:16px;flex-wrap:wrap;gap:9px}
+@media(max-width:1530px){
+  .nav-extra{display:none}
+  header nav{position:static;transform:none;align-self:stretch;gap:clamp(12px,1.55vw,23px)}
+}
+@media(max-width:1280px){
+  header #privacy{font-size:0;gap:0;min-width:32px}
+  header .utilities .divider{display:none}
+}
+@media(max-width:1130px){
+  header nav button .icon{display:none}
+  header nav button{font-size:13px}
+  header nav{gap:14px}
+  header #keys{display:none}
+}
+@media(min-width:851px) and (max-width:960px){
+  header{height:100px;align-items:flex-start;padding-top:11px}
+  header nav{position:absolute;inset:auto 12px 0;justify-content:space-evenly}
+  header nav button{height:46px}
+}
+@media(max-width:850px){
+  header nav{position:absolute;inset:auto 8px 0;gap:6px;justify-content:space-evenly}
+  header nav button{font-size:13px;min-width:0}
+}
+@media(max-width:620px){
+  header{height:142px;padding-top:11px}
+  header nav{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:1px 3px;inset:auto 9px 4px}
+  header nav button{height:42px;font-size:13px;border-radius:9px}
+  header nav button[aria-pressed=true]{background:#b1ff3610;color:var(--lime)}
+  header nav button[aria-pressed=true]:after{inset:auto 14% 0}
+  header nav button[data-mode=image] .icon,header nav button[data-mode=text] .icon,header nav button[data-mode=batch] .icon{display:inline;width:15px}
+  .sheet-line{grid-template-columns:1fr;gap:1px}
+  .sheet-line>div{padding-left:26px}
+  .case-sheet .actions button{width:100%}
+  #reportTop{scroll-margin-top:10px}
+}
+@media(max-width:375px){
+  header nav{inset-inline:4px;gap:1px}
+  header nav button{font-size:12px;letter-spacing:-.025em}
+  header .utilities{gap:1px}
+  header .utilities .ib{width:32px}
+}

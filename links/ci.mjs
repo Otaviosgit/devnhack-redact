@@ -33,14 +33,14 @@ export function guard(env,mode,pin=linkPublicKey){
   }else if(!['--ler','--coletar','--assinar','--publicar'].includes(mode)||diagnostic||
     (manual?env.REDACT_PUBLISH!=='true':env.REDACT_ENABLED!=='true'))throw unavailable()
 }
-export async function prepare(snapshot,pin,{bootstrap=false,scheduled=false,now=Date.now(),read}={}){
+export async function prepare(snapshot,pin,{bootstrap=false,scheduled=false,now=Date.now(),read,diagnose}={}){
   const {head,files}=snapshot
   if(head===null&&(!bootstrap||Object.keys(files).length))throw unavailable()
   const previous=head===null?[]:await parseChannel(files,pin,now)
   // A primeira execução agendada reconfirma a coleta inicial, inclusive
   // quando o intervalo normal ainda não transcorreu desde a ativação manual.
   const force=scheduled&&previous.length>0&&previous.every(p=>p.serial===1)
-  const {entries,failed,skipped}=await collectLinks({previous,read,now,force})
+  const {entries,failed,skipped}=await collectLinks({previous,read,now,force,diagnose})
   if(!entries.length&&failed.length)throw unavailable()
   return {head,previous,entries,failed,skipped}
 }
@@ -79,6 +79,9 @@ export async function deliver({head,files},pin,token,request=fetch,now=Date.now(
   await parseChannel(stored.files,pin,now)
   return true
 }
+function diagnose({id,code}){
+  console.log('::warning::'+id+' ['+code+'] · coleta recusada. A data anterior não avança.')
+}
 async function main(mode,env){
   if(mode==='--ensaio'){
     const {privateKey}=disposable()
@@ -89,7 +92,7 @@ async function main(mode,env){
   }
   if(mode==='--validar'){
     const {privateKey}=disposable()
-    const {entries,failed}=await collectLinks()
+    const {entries,failed}=await collectLinks({diagnose})
     if(failed.length||entries.length!==linkFeeds.length)throw unavailable()
     await signChannel({entries,privateKey})
     console.log('Quatro fontes públicas conferidas. Ensaio com chave descartável, sem gravar.')
@@ -111,10 +114,10 @@ async function main(mode,env){
       save('origem',await readChannel(env.GITHUB_TOKEN))
       break
     case '--coletar':{
-      const stage=await prepare(load('origem'),linkPublicKey,{bootstrap:env.GITHUB_EVENT_NAME==='workflow_dispatch',scheduled:env.GITHUB_EVENT_NAME==='schedule'})
+      const stage=await prepare(load('origem'),linkPublicKey,{diagnose,bootstrap:env.GITHUB_EVENT_NAME==='workflow_dispatch',scheduled:env.GITHUB_EVENT_NAME==='schedule'})
       save('proposta',stage)
       console.log(stage.entries.length+' coleta(s) válidas. '+stage.skipped.length+' em dia.')
-      if(stage.failed.length)console.log('::warning::Falha na coleta de '+stage.failed.join(', ')+'. Sem renovar suas datas.')
+      if(stage.failed.length)console.log('::warning::Renovação parcial · '+stage.failed.join(', ')+'. Confira o prazo da edição anterior.')
       break
     }
     case '--assinar':{
@@ -127,7 +130,7 @@ async function main(mode,env){
       console.log(sent?'Canal publicado e relido com verificação.':'Sem coleta nova. Nenhuma gravação.')
       if(sent){
         const entries=JSON.parse(load('assinado').files['manifest.json']).entries
-        for(const {id,serial,count,at} of entries)console.log(id+' · edição '+serial+' · '+count+' registros · '+new Date(at).toISOString())
+        for(const {id,serial,count,at} of entries)console.log((Date.now()-at>2*linkFeeds.find(f=>f.id===id).interval?'::warning::FORA DO PRAZO · ':'')+id+' · edição '+serial+' · '+count+' registros · '+new Date(at).toISOString())
       }
       break
     }
